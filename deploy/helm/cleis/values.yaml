@@ -1,0 +1,114 @@
+# =============================================================================
+# Cleis Helm Chart — Default Values
+# =============================================================================
+# Override these in your own values file or via --set flags.
+# =============================================================================
+
+# -- Number of StatefulSet replicas (1 = standalone, 3+ = cluster mode)
+replicaCount: 1
+
+# -- Container image settings
+image:
+  repository: cleis
+  pullPolicy: IfNotPresent
+  # -- Overrides the image tag (default: Chart appVersion)
+  tag: ""
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+# -- ServiceAccount configuration
+serviceAccount:
+  create: true
+  automount: true
+  annotations: {}
+  name: ""
+
+# -- Pod-level annotations
+podAnnotations: {}
+
+# -- Pod security context
+podSecurityContext:
+  fsGroup: 1000
+
+# -- Container security context
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  readOnlyRootFilesystem: true
+
+# -- Resource requests and limits
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: "2"
+    memory: 2Gi
+
+# -- Node selector
+nodeSelector: {}
+
+# -- Tolerations
+tolerations: []
+
+# -- Affinity rules
+affinity: {}
+
+# =============================================================================
+# Cleis Server Configuration
+# =============================================================================
+# These values are rendered into the cleis.toml ConfigMap.
+
+config:
+  server:
+    bind_address: "0.0.0.0"
+    port: 6380
+    grpc_port: 6381
+    admin_port: 6382
+
+  engine:
+    shard_count: 64
+    shard_channel_capacity: 4096
+    max_key_size_bytes: 1024
+    max_value_size_bytes: 1048576
+
+  memory:
+    max_memory_bytes: 0
+
+  storage:
+    tiered_storage: true
+    data_dir: "/data/cleis"
+    wal_enabled: true
+    snapshot_interval_secs: 300
+
+  logging:
+    level: "info"
+
+  # -- Cluster configuration (set replicaCount >= 3 and mode = "raft" to enable)
+  cluster:
+    mode: "single"
+    sync_port: 6390
+
+# =============================================================================
+# Persistence (StatefulSet PVC)
+# =============================================================================
+
+persistence:
+  enabled: true
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 10Gi
+
+# =============================================================================
+# Service Configuration
+# =============================================================================
+
+service:
+  type: ClusterIP
+  ports:
+    cleisbin: 6380
+    grpc: 6381
+    admin: 6382

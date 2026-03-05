@@ -1,0 +1,42 @@
+[package]
+name = "cleis-server"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "cleis-server"
+path = "src/main.rs"
+
+[dependencies]
+cleis-core = { workspace = true }
+cleis-codec = { workspace = true }
+cleis-engine = { workspace = true }
+cleis-mvcc = { workspace = true }
+cleis-storage = { workspace = true }
+cleis-cql = { workspace = true }
+cleis-cluster = { workspace = true }
+cleis-admin = { workspace = true }
+cleis-raft = { workspace = true }
+bytes = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tonic = { workspace = true }
+rustls = { workspace = true }
+tokio-rustls = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+toml = { workspace = true }
+rmp-serde = { workspace = true }
+futures = { workspace = true }
+serde_json = { workspace = true }
+clap = { workspace = true }
+arc-swap = { workspace = true }
+tokio-stream = { workspace = true }
+quinn = { workspace = true }
+rcgen = { workspace = true }
+rustls-pemfile = { workspace = true }
+argon2 = { workspace = true }
+serde_bytes = { workspace = true }
+rmp = { workspace = true }
+rand = { workspace = true }

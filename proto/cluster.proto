@@ -1,0 +1,163 @@
+// Cleis internal cluster gRPC API.
+//
+// This service handles all node-to-node communication within a Cleis cluster:
+// Raft consensus for metadata, bidirectional data replication streams, and
+// bulk shard migration transfers. These RPCs are NOT exposed to clients.
+
+syntax = "proto3";
+package cleis.cluster.v1;
+
+// ClusterInternal is the node-to-node gRPC service used for consensus,
+// replication, and shard migration within a Cleis cluster.
+service ClusterInternal {
+  // --- Raft Consensus RPCs ---
+  // These map to the openraft network interface. Raft is used only for
+  // metadata (shard map, node membership, config) -- data writes never
+  // go through Raft.
+
+  // AppendEntries replicates log entries from the leader to followers.
+  rpc AppendEntries(AppendEntriesRequest) returns (AppendEntriesResponse);
+
+  // Vote is called by candidates to request votes during leader election.
+  rpc Vote(VoteRequest) returns (VoteResponse);
+
+  // InstallSnapshot transfers a compressed metadata snapshot to a follower
+  // that has fallen too far behind the log.
+  rpc InstallSnapshot(InstallSnapshotRequest) returns (InstallSnapshotResponse);
+
+  // --- Data Replication ---
+
+  // ReplicateStream opens a bidirectional stream for continuous data
+  // replication from a primary shard to its replicas.
+  rpc ReplicateStream(stream ReplicateFrame) returns (stream ReplicateAck);
+
+  // --- Shard Migration ---
+
+  // TransferShard streams all entries for a shard from one node to another
+  // during rebalancing. The final batch has is_last set to true.
+  rpc TransferShard(stream ShardBatch) returns (TransferShardResponse);
+}
+
+// --- Replication Messages ---
+
+// ReplicateFrame carries a single replicated key-value write.
+message ReplicateFrame {
+  // The shard this entry belongs to (0..1023).
+  uint32 shard_id = 1;
+  // The key that was written.
+  string key = 2;
+  // The raw value bytes.
+  bytes value = 3;
+  // The HLC commit timestamp of the write.
+  uint64 commit_ts = 4;
+  // Optional absolute expiration timestamp (HLC). Omit for no expiration.
+  optional uint64 expires_at = 5;
+}
+
+// ReplicateAck acknowledges receipt of replication frames up to a timestamp.
+message ReplicateAck {
+  // The highest commit timestamp that has been durably received.
+  uint64 acked_ts = 1;
+}
+
+// --- Shard Migration Messages ---
+
+// ShardBatch is a chunk of entries being transferred during shard migration.
+message ShardBatch {
+  // The shard being transferred (0..1023).
+  uint32 shard_id = 1;
+  // The key-value entries in this batch.
+  repeated ShardEntry entries = 2;
+  // True if this is the final batch for the shard transfer.
+  bool is_last = 3;
+}
+
+// ShardEntry is a single key-value pair within a shard migration batch.
+message ShardEntry {
+  // The key.
+  string key = 1;
+  // The raw value bytes.
+  bytes value = 2;
+  // The HLC commit timestamp.
+  uint64 commit_ts = 3;
+  // Optional absolute expiration timestamp (HLC). Omit for no expiration.
+  optional uint64 expires_at = 4;
+}
+
+// TransferShardResponse indicates whether the shard migration completed.
+message TransferShardResponse {
+  // Whether the migration was accepted and applied.
+  bool ok = 1;
+}
+
+// --- Raft Messages ---
+// Simplified Raft protocol messages. In production, these are mapped to/from
+// the full openraft message types by the cleis-raft crate.
+
+// AppendEntriesRequest replicates log entries from the Raft leader.
+message AppendEntriesRequest {
+  // The leader's current term.
+  uint64 term = 1;
+  // The node ID of the leader.
+  uint64 leader_id = 2;
+  // Index of the log entry immediately preceding the new entries.
+  uint64 prev_log_index = 3;
+  // Term of the log entry at prev_log_index.
+  uint64 prev_log_term = 4;
+  // Serialized log entries to replicate (MessagePack-encoded ClusterLogEntry).
+  repeated bytes entries = 5;
+  // The leader's commit index.
+  uint64 leader_commit = 6;
+}
+
+// AppendEntriesResponse is the follower's reply to an AppendEntries RPC.
+message AppendEntriesResponse {
+  // The follower's current term (for the leader to update itself).
+  uint64 term = 1;
+  // True if the follower accepted the entries.
+  bool success = 2;
+}
+
+// VoteRequest is sent by a candidate to request a vote during leader election.
+message VoteRequest {
+  // The candidate's term.
+  uint64 term = 1;
+  // The node ID of the candidate requesting the vote.
+  uint64 candidate_id = 2;
+  // Index of the candidate's last log entry.
+  uint64 last_log_index = 3;
+  // Term of the candidate's last log entry.
+  uint64 last_log_term = 4;
+}
+
+// VoteResponse is a node's reply to a vote request.
+message VoteResponse {
+  // The voter's current term.
+  uint64 term = 1;
+  // True if the vote was granted.
+  bool vote_granted = 2;
+}
+
+// InstallSnapshotRequest transfers a metadata snapshot chunk from the leader.
+message InstallSnapshotRequest {
+  // The leader's current term.
+  uint64 term = 1;
+  // The node ID of the leader.
+  uint64 leader_id = 2;
+  // The last log index included in the snapshot.
+  uint64 last_included_index = 3;
+  // The term of the last log entry included in the snapshot.
+  uint64 last_included_term = 4;
+  // Byte offset of this chunk within the snapshot.
+  uint64 offset = 5;
+  // Raw snapshot data for this chunk.
+  bytes data = 6;
+  // True if this is the final chunk.
+  bool done = 7;
+}
+
+// InstallSnapshotResponse is the follower's reply to an InstallSnapshot RPC.
+message InstallSnapshotResponse {
+  // The follower's current term.
+  uint64 term = 1;
+}

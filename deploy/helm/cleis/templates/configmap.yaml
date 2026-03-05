@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "cleis.fullname" . }}-config
+  labels:
+    {{- include "cleis.labels" . | nindent 4 }}
+data:
+  cleis.toml: |
+    # Auto-generated from Helm values — do not edit directly.
+
+    [server]
+    bind_address = {{ .Values.config.server.bind_address | quote }}
+    port = {{ .Values.config.server.port }}
+    grpc_port = {{ .Values.config.server.grpc_port }}
+    admin_port = {{ .Values.config.server.admin_port }}
+
+    [engine]
+    shard_count = {{ .Values.config.engine.shard_count }}
+    shard_channel_capacity = {{ .Values.config.engine.shard_channel_capacity }}
+    max_key_size_bytes = {{ .Values.config.engine.max_key_size_bytes }}
+    max_value_size_bytes = {{ .Values.config.engine.max_value_size_bytes }}
+
+    [memory]
+    max_memory_bytes = {{ .Values.config.memory.max_memory_bytes }}
+
+    [storage]
+    tiered_storage = {{ .Values.config.storage.tiered_storage }}
+    data_dir = {{ .Values.config.storage.data_dir | quote }}
+    wal_enabled = {{ .Values.config.storage.wal_enabled }}
+    snapshot_interval_secs = {{ .Values.config.storage.snapshot_interval_secs }}
+
+    [logging]
+    level = {{ .Values.config.logging.level | quote }}
+
+    [cluster]
+    mode = {{ .Values.config.cluster.mode | quote }}
+    sync_port = {{ .Values.config.cluster.sync_port }}
+    {{- if gt (int .Values.replicaCount) 1 }}
+    node_id = 0
+    peer_nodes = [
+      {{- $fullname := include "cleis.fullname" . -}}
+      {{- $replicas := int .Values.replicaCount -}}
+      {{- $syncPort := int .Values.config.cluster.sync_port -}}
+      {{- range $i := until $replicas }}
+      "{{ $fullname }}-{{ $i }}.{{ $fullname }}-headless:{{ $syncPort }}"{{ if lt (add1 $i) $replicas }},{{ end }}
+      {{- end }}
+    ]
+    {{- end }}

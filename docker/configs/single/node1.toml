@@ -1,0 +1,6 @@
+[server]
+bind_address = "0.0.0.0"
+
+[cluster]
+node_id = 1
+mode = "single"

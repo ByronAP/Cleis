@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "cleis.fullname" . }}
+  labels:
+    {{- include "cleis.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "cleis.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: cleisbin
+      port: {{ .Values.service.ports.cleisbin }}
+      targetPort: cleisbin
+      protocol: TCP
+    - name: grpc
+      port: {{ .Values.service.ports.grpc }}
+      targetPort: grpc
+      protocol: TCP
+    - name: admin
+      port: {{ .Values.service.ports.admin }}
+      targetPort: admin
+      protocol: TCP

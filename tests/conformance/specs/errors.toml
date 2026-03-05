@@ -1,0 +1,44 @@
+# Error Handling Conformance Tests
+# Verifies that clients properly handle all error response codes.
+
+[[test]]
+name = "bad_request_invalid_payload"
+description = "Malformed payload returns BadRequest"
+transport = "cleisbin"
+
+[[test.steps]]
+action = "RAW_FRAME"
+command = 0x0001   # GET
+payload_hex = "DEADBEEF"
+expect_code = "BadRequest"
+
+[[test]]
+name = "server_busy_backpressure"
+description = "Client handles ServerBusy response gracefully"
+transport = "all"
+note = "This test requires a server under load — may need a helper to saturate shards"
+skip = true
+
+# ── Size Limits ───────────────────────────────────────────────────────
+
+[[test]]
+name = "key_too_large"
+description = "Key exceeding max_key_size returns BadRequest"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key_size_bytes = 1048577   # 1 MB + 1 byte (default max_key_size is 1 MB)
+value = "small"
+expect_code = "BadRequest"
+
+[[test]]
+name = "value_too_large"
+description = "Value exceeding max_value_size returns BadRequest"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:error:big_value"
+value_size_bytes = 104857601  # 100 MB + 1 byte (default max_value_size is 100 MB)
+expect_code = "BadRequest"

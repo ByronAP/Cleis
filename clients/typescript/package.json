@@ -1,0 +1,31 @@
+{
+  "name": "@cleis/client",
+  "version": "0.1.0",
+  "description": "Official TypeScript/Node.js client for the Cleis distributed key-value store",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "license": "MIT",
+  "keywords": [
+    "cleis",
+    "key-value",
+    "database",
+    "grpc",
+    "client"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@msgpack/msgpack": "^3.0.0",
+    "@grpc/grpc-js": "^1.10.0",
+    "@grpc/proto-loader": "^0.7.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "@types/node": "^20.0.0"
+  }
+}

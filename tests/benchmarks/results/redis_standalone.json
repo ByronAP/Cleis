@@ -1,0 +1,48 @@
+{
+  "benchmarks": {
+    "set": {
+      "ops_per_sec": 2001,
+      "avg_us": 499.7,
+      "p50_us": 488.4,
+      "p99_us": 690,
+      "p999_us": 881.2,
+      "min_us": 435.2,
+      "max_us": 2993.9,
+      "total_ops": 10000,
+      "errors": 0
+    },
+    "get": {
+      "ops_per_sec": 1979,
+      "avg_us": 505.3,
+      "p50_us": 490,
+      "p99_us": 723.9,
+      "p999_us": 1082.9,
+      "min_us": 442.7,
+      "max_us": 3766.9,
+      "total_ops": 10000,
+      "errors": 0
+    },
+    "mixed": {
+      "ops_per_sec": 1994,
+      "avg_us": 501.3,
+      "p50_us": 489.7,
+      "p99_us": 686.8,
+      "p999_us": 893.1,
+      "min_us": 440.4,
+      "max_us": 1555.5,
+      "total_ops": 10000,
+      "errors": 0
+    },
+    "txn_exec": {
+      "ops_per_sec": 0,
+      "avg_us": 0,
+      "p50_us": 0,
+      "p99_us": 0,
+      "p999_us": 0,
+      "min_us": 0,
+      "max_us": 0,
+      "total_ops": 0,
+      "errors": 0
+    }
+  }
+}

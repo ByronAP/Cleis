@@ -1,0 +1,113 @@
+# =============================================================================
+# Cleis - 6-Node Swarm Cluster (ACID Sync Mode)
+# =============================================================================
+# Deploys a 6-node Cleis cluster with sync_mode=acid. In ACID mode, writes
+# are synchronously replicated to a quorum of nodes before acknowledgment,
+# providing strong consistency guarantees at the cost of higher latency.
+#
+# Usage:
+#   docker compose -f docker/docker-compose.swarm.acid.yml up --build
+#
+# Port mapping scheme:
+#   Node N uses host ports at base offset (N-1+6)*1000 + 380:
+#     node1: 6380-6383    node4:  9380-9383
+#     node2: 7380-7383    node5: 10380-10383
+#     node3: 8380-8383    node6: 11380-11383
+#
+# Per-node ports (relative to base):
+#   +0  CleisBin (TCP + QUIC/UDP)
+#   +1  gRPC API
+#   +2  Admin dashboard and metrics
+#   +3  SWIM gossip (UDP)
+# =============================================================================
+
+x-cleis-common: &cleis-common
+  image: cleis-local
+  build: ..
+  deploy:
+    resources:
+      limits:
+        memory: 256M      # Stress test: force OOM conditions quickly
+  environment:
+    - RUST_LOG=cleis_server::dispatch=trace,cleis_server=debug,cleis_cluster=debug
+
+services:
+  node1:
+    <<: *cleis-common
+    ports:
+      - "6380:6380/tcp"   # CleisBin TCP
+      - "6380:6380/udp"   # CleisBin QUIC
+      - "6381:6381/tcp"   # gRPC
+      - "6382:6382/tcp"   # Admin + metrics
+      - "6383:6383/udp"   # SWIM gossip
+    volumes:
+      - ./configs/swarm-acid/node1.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node2:
+    <<: *cleis-common
+    ports:
+      - "7380:6380/tcp"
+      - "7380:6380/udp"
+      - "7381:6381/tcp"
+      - "7382:6382/tcp"
+      - "7383:6383/udp"
+    volumes:
+      - ./configs/swarm-acid/node2.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node3:
+    <<: *cleis-common
+    ports:
+      - "8380:6380/tcp"
+      - "8380:6380/udp"
+      - "8381:6381/tcp"
+      - "8382:6382/tcp"
+      - "8383:6383/udp"
+    volumes:
+      - ./configs/swarm-acid/node3.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node4:
+    <<: *cleis-common
+    ports:
+      - "9380:6380/tcp"
+      - "9380:6380/udp"
+      - "9381:6381/tcp"
+      - "9382:6382/tcp"
+      - "9383:6383/udp"
+    volumes:
+      - ./configs/swarm-acid/node4.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node5:
+    <<: *cleis-common
+    ports:
+      - "10380:6380/tcp"
+      - "10380:6380/udp"
+      - "10381:6381/tcp"
+      - "10382:6382/tcp"
+      - "10383:6383/udp"
+    volumes:
+      - ./configs/swarm-acid/node5.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node6:
+    <<: *cleis-common
+    ports:
+      - "11380:6380/tcp"
+      - "11380:6380/udp"
+      - "11381:6381/tcp"
+      - "11382:6382/tcp"
+      - "11383:6383/udp"
+    volumes:
+      - ./configs/swarm-acid/node6.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  # Redis instance for A/B benchmarking against the Cleis cluster.
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "no"]
+

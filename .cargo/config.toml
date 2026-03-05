@@ -1,0 +1,35 @@
+# =============================================================================
+# Cargo Build Configuration for Cleis
+# =============================================================================
+# Optimizes builds for the native CPU architecture across all platforms.
+# This enables auto-vectorization and platform-specific instruction sets
+# (e.g., AVX2, NEON) for maximum performance in release builds.
+#
+# Note: Binaries built with target-cpu=native are NOT portable across
+# different CPU architectures. For portable builds (e.g., Docker images,
+# CI artifacts), override with: RUSTFLAGS="-C target-cpu=generic"
+# =============================================================================
+
+[build]
+# Uncomment ONE of the following lines to use a faster linker.
+# These can dramatically reduce link times during development.
+#
+# mold (Linux only, fastest):
+# rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+#
+# lld (cross-platform, available via LLVM):
+# rustflags = ["-C", "link-arg=-fuse-ld=lld"]
+
+# --- Per-platform optimization flags ---
+# target-cpu=native instructs LLVM to emit instructions optimized for the
+# exact CPU model running the build. This is critical for Cleis's hot paths
+# (shard dispatch, MVCC version chain traversal, codec encode/decode).
+
+[target.'cfg(target_os = "linux")']
+rustflags = ["-C", "target-cpu=native"]
+
+[target.'cfg(target_os = "windows")']
+rustflags = ["-C", "target-cpu=native"]
+
+[target.'cfg(target_os = "macos")']
+rustflags = ["-C", "target-cpu=native"]

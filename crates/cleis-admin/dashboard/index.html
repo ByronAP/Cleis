@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cleis — Dashboard</title>
+  <meta name="description"
+    content="Cleis Database Engine Admin Dashboard — real-time metrics, latency, command breakdown, slow log, and cluster management.">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+    :root {
+      --bg: #0b0e14;
+      --surface: rgba(22, 27, 37, 0.85);
+      --surface-2: rgba(30, 36, 48, 0.9);
+      --border: rgba(99, 102, 241, 0.15);
+      --border-hover: rgba(99, 102, 241, 0.4);
+      --text: #e2e8f0;
+      --text-dim: #94a3b8;
+      --text-bright: #f8fafc;
+      --accent: #818cf8;
+      --accent-2: #a78bfa;
+      --green: #34d399;
+      --yellow: #fbbf24;
+      --red: #f87171;
+      --orange: #fb923c;
+      --gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #a78bfa 100%);
+      --glass: rgba(255, 255, 255, 0.03);
+      --radius: 12px;
+      --shadow: 0 4px 24px rgba(0, 0, 0, 0.3);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* === HEADER === */
+    header {
+      background: var(--gradient);
+      padding: 18px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 20px rgba(99, 102, 241, 0.3);
+    }
+
+    header h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: #fff;
+      letter-spacing: -0.02em;
+    }
+
+    header h1 span {
+      opacity: 0.7;
+      font-weight: 400;
+      font-size: 0.85rem;
+      margin-left: 8px;
+    }
+
+    .header-badges {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(8px);
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    .status-dot.degraded {
+      background: var(--red);
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.4;
+      }
+    }
+
+    /* === MAIN === */
+    main {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 24px 20px;
+    }
+
+    /* === CARDS GRID === */
+    .cards-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      transition: border-color 0.3s, transform 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--gradient);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .card:hover {
+      border-color: var(--border-hover);
+      transform: translateY(-2px);
+    }
+
+    .card:hover::before {
+      opacity: 1;
+    }
+
+    .card-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .card-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text-bright);
+      transition: color 0.3s;
+    }
+
+    .card-sub {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .card-bar {
+      height: 4px;
+      border-radius: 2px;
+      background: rgba(255, 255, 255, 0.06);
+      margin-top: 10px;
+      overflow: hidden;
+    }
+
+    .card-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: var(--gradient);
+      transition: width 0.5s ease;
+    }
+
+    /* === SECTIONS === */
+    .section {
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--glass);
+    }
+
+    .section-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+    }
+
+    .section-body {
+      padding: 16px 20px;
+    }
+
+    /* === LATENCY GAUGES === */
+    .latency-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 14px;
+    }
+
+    .gauge {
+      text-align: center;
+      padding: 14px;
+      border-radius: var(--radius);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .gauge-label {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+
+    .gauge-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.6rem;
+      font-weight: 700;
+    }
+
+    .gauge-unit {
+      font-size: 0.65rem;
+      color: var(--text-dim);
+    }
+
+    .gauge-green {
+      color: var(--green);
+    }
+
+    .gauge-yellow {
+      color: var(--yellow);
+    }
+
+    .gauge-red {
+      color: var(--red);
+    }
+
+    /* === SPARKLINE === */
+    .sparkline-wrap {
+      height: 40px;
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      margin-top: 10px;
+    }
+
+    .spark-bar {
+      flex: 1;
+      background: var(--accent);
+      border-radius: 2px 2px 0 0;
+      min-width: 4px;
+      opacity: 0.7;
+      transition: height 0.3s, opacity 0.3s;
+    }
+
+    .spark-bar:last-child {
+      opacity: 1;
+    }
+
+    /* === COMMAND BARS === */
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 0;
+    }
+
+    .cmd-name {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      width: 90px;
+      flex-shrink: 0;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .cmd-bar-wrap {
+      flex: 1;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .cmd-bar-fill {
+      height: 100%;
+      background: var(--gradient);
+      border-radius: 4px;
+      transition: width 0.5s ease;
+      min-width: 2px;
+    }
+
+    .cmd-count {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      width: 70px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    /* === TABLES === */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      text-align: left;
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    td {
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      border-bottom: 1px solid rgba(99, 102, 241, 0.06);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: var(--glass);
+    }
+
+    /* === BUTTONS === */
+    .btn {
+      background: var(--gradient);
+      border: none;
+      color: #fff;
+      padding: 7px 16px;
+      border-radius: 8px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+
+    .btn:hover {
+      opacity: 0.9;
+      transform: scale(1.02);
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn-danger {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 0.7rem;
+    }
+
+    /* === FOOTER === */
+    footer {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 10px 20px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-dim);
+      font-size: 0.72rem;
+    }
+
+    /* === COLLAPSIBLE === */
+    .collapsible-toggle {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .collapsible-toggle::after {
+      content: ' ▾';
+      font-size: 0.7rem;
+    }
+
+    .collapsible-content {
+      max-height: 600px;
+      overflow-y: auto;
+      transition: max-height 0.3s;
+    }
+
+    .collapsible-content.collapsed {
+      max-height: 0;
+      overflow: hidden;
+    }
+
+    /* === CONFIG PRE === */
+    pre.config-block {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      line-height: 1.5;
+    }
+
+    /* === LAYOUT === */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .two-col {
+        grid-template-columns: 1fr;
+      }
+
+      .cards-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 480px) {
+      .cards-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ===== HEADER ===== -->
+  <header>
+    <h1>⚡ Cleis <span id="hVersion"></span></h1>
+    <div class="header-badges">
+      <div class="badge">
+        <div class="status-dot" id="hStatusDot"></div><span id="hStatus">Connecting…</span>
+      </div>
+      <div class="badge">⏱ <span id="hUptime">—</span></div>
+      <div class="badge">📡 <span id="hOps">—</span> ops/s</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== OVERVIEW CARDS ===== -->
+    <div class="cards-grid" id="overviewCards">
+      <div class="card" id="cardMemory">
+        <div class="card-label">Memory</div>
+        <div class="card-value" id="vMemory">—</div>
+        <div class="card-sub" id="vMemSub"></div>
+        <div class="card-bar">
+          <div class="card-bar-fill" id="vMemBar" style="width:0%"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-label">Connections</div>
+        <div class="card-value" id="vConns">—</div>
+        <div class="card-sub" id="vConnsTotal"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Total Keys</div>
+        <div class="card-value" id="vKeys">—</div>
+      </div>
+      <div class="card">
+        <div class="card-label">Throughput</div>
+        <div class="card-value" id="vThroughput">—</div>
+        <div class="card-sub" id="vThroughputSub"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Transactions</div>
+        <div class="card-value" id="vTxn">—</div>
+        <div class="card-sub" id="vTxnSub"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Subscriptions</div>
+        <div class="card-value" id="vSubs">—</div>
+      </div>
+    </div>
+
+    <!-- ===== LATENCY + OPS SPARKLINE ===== -->
+    <div class="two-col">
+      <div class="section">
+        <div class="section-header"><span class="section-title">Latency Percentiles</span></div>
+        <div class="section-body">
+          <div class="latency-grid" id="latencyGauges">
+            <div class="gauge">
+              <div class="gauge-label">p50</div>
+              <div class="gauge-value" id="gP50">—</div>
+              <div class="gauge-unit" id="uP50">µs</div>
+            </div>
+            <div class="gauge">
+              <div class="gauge-label">p95</div>
+              <div class="gauge-value" id="gP95">—</div>
+              <div class="gauge-unit" id="uP95">µs</div>
+            </div>
+            <div class="gauge">
+              <div class="gauge-label">p99</div>
+              <div class="gauge-value" id="gP99">—</div>
+              <div class="gauge-unit" id="uP99">µs</div>
+            </div>
+            <div class="gauge">
+              <div class="gauge-label">p99.9</div>
+              <div class="gauge-value" id="gP999">—</div>
+              <div class="gauge-unit" id="uP999">µs</div>
+            </div>
+            <div class="gauge">
+              <div class="gauge-label">max</div>
+              <div class="gauge-value" id="gMax">—</div>
+              <div class="gauge-unit" id="uMax">µs</div>
+            </div>
+            <div class="gauge">
+              <div class="gauge-label">avg</div>
+              <div class="gauge-value" id="gAvg">—</div>
+              <div class="gauge-unit" id="uAvg">µs</div>
+            </div>
+          </div>
+          <div class="sparkline-wrap" id="latencySparkline"></div>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">Command Breakdown</span></div>
+        <div class="section-body" id="cmdBreakdown">
+          <div style="color:var(--text-dim);font-size:0.8rem;">Loading…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== SLOW LOG ===== -->
+    <div class="section">
+      <div class="section-header">
+        <span class="section-title">Slow Log</span>
+        <div style="display:flex;gap:8px;align-items:center">
+          <span style="font-size:0.72rem;color:var(--text-dim)" id="slowCount"></span>
+          <button class="btn btn-danger btn-sm" id="btnClearSlow" onclick="clearSlowLog()">Clear</button>
+        </div>
+      </div>
+      <div class="section-body" style="padding:0">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Timestamp</th>
+              <th>Duration</th>
+              <th>Command</th>
+            </tr>
+          </thead>
+          <tbody id="slowBody">
+            <tr>
+              <td colspan="4" style="color:var(--text-dim);text-align:center;padding:20px">No slow log entries</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ===== TABLES: SHARDS + NODES + INDEXES ===== -->
+    <div class="two-col">
+      <div class="section">
+        <div class="section-header"><span class="section-title">Shard Map</span></div>
+        <div class="section-body" style="padding:0;max-height:300px;overflow-y:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Shard</th>
+                <th>Primary</th>
+                <th>Replicas</th>
+              </tr>
+            </thead>
+            <tbody id="shardBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-header"><span class="section-title">Cluster Nodes</span></div>
+        <div class="section-body" style="padding:0">
+          <table>
+            <thead>
+              <tr>
+                <th>Node</th>
+                <th>Address</th>
+                <th>State</th>
+              </tr>
+            </thead>
+            <tbody id="nodeBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== INDEXES + CONFIG ===== -->
+    <div class="two-col">
+      <div class="section">
+        <div class="section-header"><span class="section-title">Secondary Indexes</span></div>
+        <div class="section-body" style="padding:0;max-height:300px;overflow-y:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Collection</th>
+                <th>Field</th>
+                <th>Type</th>
+                <th>Keys</th>
+              </tr>
+            </thead>
+            <tbody id="indexBody">
+              <tr>
+                <td colspan="5" style="color:var(--text-dim);text-align:center;padding:16px">No indexes</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="section">
+        <div class="section-header">
+          <span class="section-title collapsible-toggle" onclick="toggleConfig()">Runtime Config</span>
+        </div>
+        <div class="collapsible-content" id="configPanel">
+          <div class="section-body">
+            <pre class="config-block" id="configPre">Loading…</pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== DISK TIER (conditional) ===== -->
+    <div class="section" id="diskSection" style="display:none">
+      <div class="section-header"><span class="section-title">Disk Tier (Cold Storage)</span></div>
+      <div class="section-body">
+        <div class="cards-grid" style="margin-bottom:0">
+          <div class="card">
+            <div class="card-label">Cold Keys</div>
+            <div class="card-value" id="vDiskKeys">—</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Disk Usage</div>
+            <div class="card-value" id="vDiskBytes">—</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Reads</div>
+            <div class="card-value" id="vDiskReads">—</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Writes</div>
+            <div class="card-value" id="vDiskWrites">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===== FOOTER ===== -->
+  <footer>
+    <div>
+      <button class="btn" onclick="triggerSnapshot()">📸 Trigger Snapshot</button>
+      <span id="snapMsg" style="margin-left:10px"></span>
+    </div>
+    <div>Auto-refresh: <strong>2s</strong> · Cleis Admin Dashboard</div>
+  </footer>
+
+  <script>
+    const REFRESH_MS = 2000;
+    const SPARKLINE_SIZE = 30;
+    let latencyHistory = [];
+    let prevBytes = { rx: 0, tx: 0, ts: Date.now() };
+
+    function fmt(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(1) + 'G';
+      if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(n);
+    }
+    function fmtBytes(b) {
+      if (b >= 1073741824) return (b / 1073741824).toFixed(1) + ' GB';
+      if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+      if (b >= 1024) return (b / 1024).toFixed(1) + ' KB';
+      return b + ' B';
+    }
+    function fmtUptime(s) {
+      const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
+      if (d > 0) return d + 'd ' + h + 'h';
+      if (h > 0) return h + 'h ' + m + 'm';
+      return m + 'm ' + (s % 60) + 's';
+    }
+    function latencyColor(us) {
+      if (us < 1000) return 'gauge-green';
+      if (us < 10000) return 'gauge-yellow';
+      return 'gauge-red';
+    }
+    function fmtLatency(us) {
+      if (us >= 1000000) return { value: (us / 1000000).toFixed(2), unit: 's' };
+      if (us >= 1000) return { value: (us / 1000).toFixed(1), unit: 'ms' };
+      return { value: String(us), unit: 'µs' };
+    }
+
+    async function refresh() {
+      try {
+        const r = await fetch('/api/stats');
+        const d = await r.json();
+
+        // Header
+        document.getElementById('hVersion').textContent = 'v' + d.version;
+        const dot = document.getElementById('hStatusDot');
+        const statusEl = document.getElementById('hStatus');
+        dot.className = 'status-dot' + (d.status === 'ok' ? '' : ' degraded');
+        statusEl.textContent = d.status === 'ok' ? 'Healthy' : 'Degraded';
+        document.getElementById('hUptime').textContent = fmtUptime(d.uptime_seconds);
+        document.getElementById('hOps').textContent = (d.ops_rate?.ops_1s || 0).toFixed(0);
+
+        // Overview cards
+        const used = d.memory.used_bytes;
+        const max = d.memory.max_bytes;
+        document.getElementById('vMemory').textContent = fmtBytes(used);
+        const pct = max > 0 ? (used / max * 100) : 0;
+        document.getElementById('vMemSub').textContent = max > 0 ? pct.toFixed(1) + '% of ' + fmtBytes(max) : 'unlimited';
+        document.getElementById('vMemBar').style.width = (max > 0 ? Math.min(pct, 100) : 0) + '%';
+        document.getElementById('vConns').textContent = fmt(d.connections_active);
+        document.getElementById('vConnsTotal').textContent = fmt(d.connections_total) + ' total';
+        document.getElementById('vKeys').textContent = fmt(d.total_keys);
+
+        // Throughput
+        const now = Date.now();
+        const elapsed = (now - prevBytes.ts) / 1000;
+        const rxRate = elapsed > 0 ? (d.throughput.bytes_received - prevBytes.rx) / elapsed : 0;
+        const txRate = elapsed > 0 ? (d.throughput.bytes_sent - prevBytes.tx) / elapsed : 0;
+        prevBytes = { rx: d.throughput.bytes_received, tx: d.throughput.bytes_sent, ts: now };
+        document.getElementById('vThroughput').textContent = fmtBytes(Math.max(0, rxRate + txRate)) + '/s';
+        document.getElementById('vThroughputSub').textContent = '↓' + fmtBytes(Math.max(0, rxRate)) + ' ↑' + fmtBytes(Math.max(0, txRate));
+
+        // Transactions
+        document.getElementById('vTxn').textContent = fmt(d.transactions.commits);
+        document.getElementById('vTxnSub').textContent = fmt(d.transactions.aborts) + ' aborts / ' + fmt(d.transactions.conflicts) + ' conflicts';
+
+        // Subscriptions
+        document.getElementById('vSubs').textContent = fmt(d.active_subscriptions);
+
+        // Latency
+        const lat = d.latency || {};
+        const gauges = [
+          ['gP50', 'uP50', lat.p50_us], ['gP95', 'uP95', lat.p95_us], ['gP99', 'uP99', lat.p99_us],
+          ['gP999', 'uP999', lat.p999_us], ['gMax', 'uMax', lat.max_us], ['gAvg', 'uAvg', lat.avg_us]
+        ];
+        gauges.forEach(([valId, unitId, val]) => {
+          const el = document.getElementById(valId);
+          const unitEl = document.getElementById(unitId);
+          const formatted = fmtLatency(val || 0);
+          el.textContent = formatted.value;
+          el.className = 'gauge-value ' + latencyColor(val || 0);
+          unitEl.textContent = formatted.unit;
+        });
+
+        // Sparkline
+        latencyHistory.push(lat.p99_us || 0);
+        if (latencyHistory.length > SPARKLINE_SIZE) latencyHistory.shift();
+        const maxH = Math.max(...latencyHistory, 1);
+        const wrap = document.getElementById('latencySparkline');
+        wrap.innerHTML = latencyHistory.map(v =>
+          '<div class="spark-bar" style="height:' + Math.max(2, (v / maxH) * 38) + 'px"></div>'
+        ).join('');
+
+        // Command breakdown
+        const cmds = d.per_command || [];
+        const maxCmd = cmds.length > 0 ? cmds[0].count : 1;
+        const cmdHtml = cmds.slice(0, 12).map(c =>
+          '<div class="cmd-row">' +
+          '<span class="cmd-name">' + c.command + '</span>' +
+          '<div class="cmd-bar-wrap"><div class="cmd-bar-fill" style="width:' + (c.count / maxCmd * 100) + '%"></div></div>' +
+          '<span class="cmd-count">' + fmt(c.count) + '</span>' +
+          '</div>'
+        ).join('');
+        document.getElementById('cmdBreakdown').innerHTML = cmdHtml || '<div style="color:var(--text-dim);font-size:0.8rem">No commands yet</div>';
+
+        // Shards
+        const shards = d.shards || [];
+        document.getElementById('shardBody').innerHTML = shards.map(s =>
+          '<tr><td>' + s.shard_id + '</td><td>' + s.primary_node + '</td><td>' +
+          (s.replica_nodes.length > 0 ? s.replica_nodes.join(', ') : '—') + '</td></tr>'
+        ).join('');
+
+        // Nodes
+        const nodes = d.nodes || [];
+        document.getElementById('nodeBody').innerHTML = nodes.map(n =>
+          '<tr><td>' + n.node_id + '</td><td>' + n.address + '</td><td>' + n.state + '</td></tr>'
+        ).join('');
+
+        // Disk tier
+        if (d.disk_tier) {
+          document.getElementById('diskSection').style.display = '';
+          document.getElementById('vDiskKeys').textContent = fmt(d.disk_tier.keys);
+          document.getElementById('vDiskBytes').textContent = fmtBytes(d.disk_tier.bytes);
+          document.getElementById('vDiskReads').textContent = fmt(d.disk_tier.reads);
+          document.getElementById('vDiskWrites').textContent = fmt(d.disk_tier.writes);
+        }
+      } catch (e) {
+        document.getElementById('hStatus').textContent = 'Error';
+        document.getElementById('hStatusDot').className = 'status-dot degraded';
+      }
+    }
+
+    async function loadSlowLog() {
+      try {
+        const r = await fetch('/api/slowlog?count=50');
+        const d = await r.json();
+        const entries = d.entries || [];
+        document.getElementById('slowCount').textContent = entries.length + ' entries';
+        if (entries.length === 0) {
+          document.getElementById('slowBody').innerHTML =
+            '<tr><td colspan="4" style="color:var(--text-dim);text-align:center;padding:20px">No slow log entries</td></tr>';
+          return;
+        }
+        document.getElementById('slowBody').innerHTML = entries.map(e => {
+          const dur = fmtLatency(e.duration_us);
+          return '<tr><td>' + e.id + '</td><td>' + new Date(e.timestamp * 1000).toLocaleTimeString() +
+            '</td><td class="' + latencyColor(e.duration_us) + '">' + dur.value + ' ' + dur.unit +
+            '</td><td>' + e.command + '</td></tr>';
+        }).join('');
+      } catch (e) { }
+    }
+
+    async function loadIndexes() {
+      try {
+        const r = await fetch('/api/indexes');
+        const d = await r.json();
+        const idx = d.indexes || [];
+        if (idx.length === 0) {
+          document.getElementById('indexBody').innerHTML =
+            '<tr><td colspan="5" style="color:var(--text-dim);text-align:center;padding:16px">No indexes</td></tr>';
+          return;
+        }
+        document.getElementById('indexBody').innerHTML = idx.map(i =>
+          '<tr><td>' + i.name + '</td><td>' + (i.collection || '—') + '</td><td>' +
+          i.field_path + '</td><td>' + i.index_type + '</td><td>' + fmt(i.estimated_keys) + '</td></tr>'
+        ).join('');
+      } catch (e) { }
+    }
+
+    async function loadConfig() {
+      try {
+        const r = await fetch('/api/config');
+        const d = await r.json();
+        document.getElementById('configPre').textContent = JSON.stringify(d, null, 2);
+      } catch (e) { }
+    }
+
+    async function clearSlowLog() {
+      try { await fetch('/api/slowlog', { method: 'DELETE' }); loadSlowLog(); } catch (e) { }
+    }
+
+    async function triggerSnapshot() {
+      try {
+        await fetch('/api/snapshot', { method: 'POST' });
+        document.getElementById('snapMsg').textContent = '✓ Snapshot triggered at ' + new Date().toLocaleTimeString();
+        setTimeout(() => document.getElementById('snapMsg').textContent = '', 5000);
+      } catch (e) { }
+    }
+
+    function toggleConfig() {
+      document.getElementById('configPanel').classList.toggle('collapsed');
+    }
+
+    // Initial load
+    refresh();
+    loadSlowLog();
+    loadIndexes();
+    loadConfig();
+
+    // Auto-refresh
+    setInterval(() => { refresh(); loadSlowLog(); }, REFRESH_MS);
+    setInterval(loadIndexes, 10000);
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,30 @@
+[package]
+name = "cleis-engine"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cleis-core = { workspace = true }
+cleis-mvcc = { workspace = true }
+cleis-storage = { workspace = true }
+cleis-codec = { workspace = true }
+bytes = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+arc-swap = { workspace = true }
+ahash = { workspace = true }
+dashmap = { workspace = true }
+papaya = { workspace = true }
+parking_lot = { workspace = true }
+tracing = { workspace = true }
+ordered-float = { workspace = true }
+sysinfo = { workspace = true }
+
+[dev-dependencies]
+criterion = { workspace = true }
+indexmap = { workspace = true }
+proptest = { workspace = true }
+
+[[bench]]
+name = "engine_bench"
+harness = false

@@ -1,0 +1,20 @@
+[package]
+name = "cleis-mvcc"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cleis-core = { workspace = true }
+bytes = { workspace = true }
+serde = { workspace = true }
+parking_lot = { workspace = true }
+crossbeam-epoch = { workspace = true }
+papaya = { workspace = true }
+dashmap = { workspace = true }
+arc-swap = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+ahash = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }

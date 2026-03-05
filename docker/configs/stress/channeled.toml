@@ -1,0 +1,12 @@
+# Cleis stress test config — Force CHANNELED engine mode.
+# In channeled mode, GET is inline but SET goes through an mpsc channel
+# to delegated shard tasks. Best for multi-core deployments where it
+# avoids DashMap write contention.
+
+[engine]
+execution_mode = "channeled"
+max_value_size_bytes = 4194304  # 4 MB — safe for 256 MB container
+
+[server]
+max_connections = 100           # Limit for 256 MB container
+max_transactions_per_connection = 0

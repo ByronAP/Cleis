@@ -1,0 +1,23 @@
+Cleis has been deployed!
+
+Release:   {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Replicas:  {{ .Values.replicaCount }}
+
+Get the CleisBin endpoint:
+
+  kubectl get svc {{ include "cleis.fullname" . }} -n {{ .Release.Namespace }}
+
+Connect with cleis-cli:
+
+  # Port-forward to the CleisBin port
+  kubectl port-forward svc/{{ include "cleis.fullname" . }} {{ .Values.service.ports.cleisbin }}:{{ .Values.service.ports.cleisbin }} -n {{ .Release.Namespace }}
+
+  # Then connect
+  cleis-cli --host 127.0.0.1 --port {{ .Values.service.ports.cleisbin }}
+
+Access the admin dashboard:
+
+  kubectl port-forward svc/{{ include "cleis.fullname" . }} {{ .Values.service.ports.admin }}:{{ .Values.service.ports.admin }} -n {{ .Release.Namespace }}
+
+  # Then open http://localhost:{{ .Values.service.ports.admin }}

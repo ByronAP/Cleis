@@ -1,0 +1,26 @@
+[server]
+bind_address = "0.0.0.0"
+port = 7380
+grpc_port = 7381
+admin_port = 7382
+worker_threads = 4
+
+[engine]
+shard_count = 16
+
+[cluster]
+node_id = 1
+mode = "swarm"
+default_sync = "acid"
+swarm_name = "cleis-acid-swarm"
+swarm_password = "demo-secret"
+sync_port = 6391
+peer_nodes = ["127.0.0.1:6390", "127.0.0.1:6392"]
+
+[storage]
+tiered_storage = true
+data_dir = "./data/node1"
+wal_enabled = true
+
+[logging]
+level = "info"

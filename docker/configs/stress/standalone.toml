@@ -1,0 +1,10 @@
+# Cleis stress test config — Standalone AUTO engine mode.
+# In auto mode, the engine picks inline vs channeled based on CPU count.
+# This config sets safe limits for the 256 MB stress test container.
+
+[engine]
+max_value_size_bytes = 4194304  # 4 MB — safe for 256 MB container
+
+[server]
+max_connections = 100           # Limit for 256 MB container
+max_transactions_per_connection = 0

@@ -1,0 +1,20 @@
+[package]
+name = "cleis-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "cleis-cli"
+path = "src/main.rs"
+
+[dependencies]
+cleis-core = { workspace = true }
+cleis-codec = { workspace = true }
+bytes = { workspace = true }
+clap = { workspace = true }
+rustyline = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+rmp-serde = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

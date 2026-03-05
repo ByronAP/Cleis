@@ -1,0 +1,17 @@
+[package]
+name = "cleis-codec"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cleis-core = { workspace = true }
+bytes = { workspace = true }
+serde = { workspace = true }
+rmp-serde = { workspace = true }
+tokio-util = { workspace = true }
+lz4_flex = { workspace = true }
+bitflags = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+tokio = { workspace = true }

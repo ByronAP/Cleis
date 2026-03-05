@@ -1,0 +1,16 @@
+[package]
+name = "cleis-core"
+description = "Core types, error enums, and foundational primitives for the Cleis key-value store."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bytes = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+ordered-float = { workspace = true }
+indexmap = { workspace = true }
+
+[dev-dependencies]
+proptest = { workspace = true }
+serde_json = { workspace = true }

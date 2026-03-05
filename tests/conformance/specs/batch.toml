@@ -1,0 +1,73 @@
+# Batch Operations Conformance Tests
+# Tests: MGET (0x0010), MSET (0x0011)
+
+[[test]]
+name = "mset_then_mget"
+description = "MSET stores multiple keys, MGET retrieves them"
+transport = "all"
+
+[[test.steps]]
+action = "MSET"
+entries = [
+  { key = "conformance:batch:a", value = "alpha" },
+  { key = "conformance:batch:b", value = "bravo" },
+  { key = "conformance:batch:c", value = "charlie" },
+]
+expect_code = "Ok"
+
+[[test.steps]]
+action = "MGET"
+keys = ["conformance:batch:a", "conformance:batch:b", "conformance:batch:c"]
+expect_code = "Ok"
+expect_values = ["alpha", "bravo", "charlie"]
+
+[[test]]
+name = "mget_partial_missing"
+description = "MGET returns nulls for missing keys"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:batch:exists"
+value = "present"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "MGET"
+keys = ["conformance:batch:exists", "conformance:batch:ghost"]
+expect_code = "Ok"
+expect_values = ["present", null]
+
+[[test]]
+name = "mset_with_ttl"
+description = "MSET entries support per-entry TTL"
+transport = "all"
+
+[[test.steps]]
+action = "MSET"
+entries = [
+  { key = "conformance:batch:ttl_a", value = "short", ttl_seconds = 1 },
+  { key = "conformance:batch:ttl_b", value = "long", ttl_seconds = 60 },
+]
+expect_code = "Ok"
+
+[[test.steps]]
+action = "SLEEP"
+duration_ms = 1500
+
+[[test.steps]]
+action = "MGET"
+keys = ["conformance:batch:ttl_a", "conformance:batch:ttl_b"]
+expect_code = "Ok"
+expect_values = [null, "long"]
+
+[[test]]
+name = "mget_empty_list"
+description = "MGET with no keys returns empty result"
+transport = "all"
+
+[[test.steps]]
+action = "MGET"
+keys = []
+expect_code = "Ok"
+expect_values = []

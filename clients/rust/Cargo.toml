@@ -1,0 +1,43 @@
+[package]
+name = "cleis-client"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+description = "Official Rust client for the Cleis distributed key-value store"
+keywords = ["cleis", "key-value", "database", "grpc", "client"]
+categories = ["database", "network-programming"]
+
+[dependencies]
+# Internal crates — path relative from clients/rust/
+cleis-core = { path = "../../crates/cleis-core" }
+cleis-codec = { path = "../../crates/cleis-codec" }
+cleis-proto = { path = "../../crates/cleis-proto" }
+
+# Async runtime
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["codec"] }
+futures = "0.3"
+
+# Serialization (MessagePack payloads)
+bytes = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+rmp-serde = "1"
+
+# gRPC client
+tonic = "0.12"
+prost = "0.13"
+
+# TLS
+tokio-rustls = "0.26"
+rustls = { version = "0.23", features = ["ring"] }
+rustls-pemfile = "2"
+
+# QUIC transport
+quinn = "0.11"
+
+# Error handling
+thiserror = "2"
+
+# Tracing
+tracing = "0.1"

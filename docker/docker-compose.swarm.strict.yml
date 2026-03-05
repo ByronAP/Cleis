@@ -1,0 +1,98 @@
+# =============================================================================
+# Cleis - 6-Node Swarm Cluster (Strict Sync Mode)
+# =============================================================================
+# Deploys a 6-node Cleis cluster with sync_mode=strict. In strict mode,
+# writes are synchronously replicated to ALL nodes before acknowledgment.
+# This provides the strongest durability guarantee but has the highest
+# latency and is sensitive to slow nodes.
+#
+# Usage:
+#   docker compose -f docker/docker-compose.swarm.strict.yml up --build
+#
+# Port mapping scheme:
+#   Node N uses host ports at base offset (N-1+6)*1000 + 380:
+#     node1: 6380-6382    node4:  9380-9382
+#     node2: 7380-7382    node5: 10380-10382
+#     node3: 8380-8382    node6: 11380-11382
+#
+# Per-node ports (relative to base):
+#   +0  CleisBin (TCP + QUIC/UDP)
+#   +1  gRPC API
+#   +2  Admin dashboard and metrics
+# =============================================================================
+
+x-cleis-common: &cleis-common
+  image: cleis-local
+  build: ..
+  deploy:
+    resources:
+      limits:
+        memory: 256M      # Stress test: force OOM conditions quickly
+
+services:
+  node1:
+    <<: *cleis-common
+    ports:
+      - "6380:6380/tcp"   # CleisBin TCP
+      - "6380:6380/udp"   # CleisBin QUIC
+      - "6381:6381/tcp"   # gRPC
+      - "6382:6382/tcp"   # Admin + metrics
+    volumes:
+      - ./configs/swarm-strict/node1.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node2:
+    <<: *cleis-common
+    ports:
+      - "7380:6380/tcp"
+      - "7380:6380/udp"
+      - "7381:6381/tcp"
+      - "7382:6382/tcp"
+    volumes:
+      - ./configs/swarm-strict/node2.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node3:
+    <<: *cleis-common
+    ports:
+      - "8380:6380/tcp"
+      - "8380:6380/udp"
+      - "8381:6381/tcp"
+      - "8382:6382/tcp"
+    volumes:
+      - ./configs/swarm-strict/node3.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node4:
+    <<: *cleis-common
+    ports:
+      - "9380:6380/tcp"
+      - "9380:6380/udp"
+      - "9381:6381/tcp"
+      - "9382:6382/tcp"
+    volumes:
+      - ./configs/swarm-strict/node4.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node5:
+    <<: *cleis-common
+    ports:
+      - "10380:6380/tcp"
+      - "10380:6380/udp"
+      - "10381:6381/tcp"
+      - "10382:6382/tcp"
+    volumes:
+      - ./configs/swarm-strict/node5.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+
+  node6:
+    <<: *cleis-common
+    ports:
+      - "11380:6380/tcp"
+      - "11380:6380/udp"
+      - "11381:6381/tcp"
+      - "11382:6382/tcp"
+    volumes:
+      - ./configs/swarm-strict/node6.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]
+

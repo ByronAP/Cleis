@@ -1,0 +1,12 @@
+# Cleis stress test config — Force INLINE engine mode.
+# In inline mode, GET and SET are processed directly on the connection
+# task (no mpsc channel). Best for single-core or low-core deployments
+# where eliminating context switches is critical.
+
+[engine]
+execution_mode = "inline"
+max_value_size_bytes = 4194304  # 4 MB — safe for 256 MB container
+
+[server]
+max_connections = 100           # Limit for 256 MB container
+max_transactions_per_connection = 0

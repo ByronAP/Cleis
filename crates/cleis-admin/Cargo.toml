@@ -1,0 +1,27 @@
+[package]
+name = "cleis-admin"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cleis-core = { workspace = true }
+cleis-engine = { workspace = true }
+tonic = { workspace = true }
+prost = { workspace = true }
+serde = { workspace = true }
+axum = { workspace = true }
+axum-server = { workspace = true }
+rustls = { workspace = true }
+prometheus-client = { workspace = true }
+dashmap = { workspace = true }
+tracing = { workspace = true }
+# opentelemetry-otlp = { workspace = true }  # uncomment in Phase 5
+# tracing-opentelemetry = { workspace = true }
+rust-embed = { workspace = true }
+tokio = { workspace = true }
+tokio-stream = { workspace = true }
+serde_json = { workspace = true }
+mime_guess = "2"
+
+[build-dependencies]
+tonic-build = { workspace = true }

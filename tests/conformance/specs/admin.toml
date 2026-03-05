@@ -1,0 +1,32 @@
+# Admin & Utility Conformance Tests
+# Tests: PING (0x00F0), INFO (0x00F1), AUTH (0x00F2), CLUSTER_INFO (0x00F3)
+
+[[test]]
+name = "ping"
+description = "PING returns PONG"
+transport = "all"
+
+[[test.steps]]
+action = "PING"
+expect_code = "Ok"
+expect_field = { pong = "PONG" }
+
+[[test]]
+name = "info_basic"
+description = "INFO returns server information"
+transport = "all"
+
+[[test.steps]]
+action = "INFO"
+expect_code = "Ok"
+expect_has_fields = ["version", "uptime_seconds", "total_keys"]
+
+[[test]]
+name = "cluster_info"
+description = "CLUSTER_INFO returns cluster topology"
+transport = "all"
+
+[[test.steps]]
+action = "CLUSTER_INFO"
+expect_code = "Ok"
+expect_has_fields = ["node_count", "shard_map_version"]

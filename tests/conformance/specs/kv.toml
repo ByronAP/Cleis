@@ -1,0 +1,234 @@
+# Key-Value Operations Conformance Tests
+# Tests: GET (0x0001), SET (0x0002), DELETE (0x0003), EXISTS (0x0004)
+
+[[test]]
+name = "ping_pong"
+description = "PING returns PONG"
+transport = "all"
+
+[[test.steps]]
+action = "PING"
+expect_code = "Ok"
+expect_field = { pong = "PONG" }
+
+# ── SET & GET ─────────────────────────────────────────────────────────
+
+[[test]]
+name = "set_then_get"
+description = "SET stores a value, GET retrieves it"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:basic"
+value = "hello_world"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:basic"
+expect_code = "Ok"
+expect_value = "hello_world"
+
+[[test]]
+name = "get_missing_key"
+description = "GET on nonexistent key returns NotFound"
+transport = "all"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:does_not_exist"
+expect_code = "NotFound"
+
+[[test]]
+name = "set_overwrite"
+description = "SET overwrites an existing key"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:overwrite"
+value = "first"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:overwrite"
+value = "second"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:overwrite"
+expect_code = "Ok"
+expect_value = "second"
+
+[[test]]
+name = "set_if_not_exists_success"
+description = "SET with if_not_exists succeeds on new key"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:nx_success"
+value = "created"
+if_not_exists = true
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:nx_success"
+expect_code = "Ok"
+expect_value = "created"
+
+[[test]]
+name = "set_if_not_exists_fail"
+description = "SET with if_not_exists fails on existing key"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:nx_fail"
+value = "original"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:nx_fail"
+value = "should_not_overwrite"
+if_not_exists = true
+expect_code = "AlreadyExists"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:nx_fail"
+expect_code = "Ok"
+expect_value = "original"
+
+[[test]]
+name = "set_with_ttl"
+description = "SET with TTL causes key to expire"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:ttl"
+value = "ephemeral"
+ttl_seconds = 1
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:ttl"
+expect_code = "Ok"
+expect_value = "ephemeral"
+
+[[test.steps]]
+action = "SLEEP"
+duration_ms = 1500
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:ttl"
+expect_code = "NotFound"
+
+# ── DELETE ────────────────────────────────────────────────────────────
+
+[[test]]
+name = "delete_existing"
+description = "DELETE removes an existing key"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:delete_me"
+value = "to_delete"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "DELETE"
+key = "conformance:kv:delete_me"
+expect_code = "Ok"
+expect_field = { deleted = true }
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:delete_me"
+expect_code = "NotFound"
+
+[[test]]
+name = "delete_missing"
+description = "DELETE on nonexistent key returns deleted=false"
+transport = "all"
+
+[[test.steps]]
+action = "DELETE"
+key = "conformance:kv:never_existed"
+expect_code = "Ok"
+expect_field = { deleted = false }
+
+# ── EXISTS ────────────────────────────────────────────────────────────
+
+[[test]]
+name = "exists_present"
+description = "EXISTS returns true for existing key"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:exists_check"
+value = "present"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "EXISTS"
+key = "conformance:kv:exists_check"
+expect_code = "Ok"
+expect_field = { exists = true }
+
+[[test]]
+name = "exists_missing"
+description = "EXISTS returns false for nonexistent key"
+transport = "all"
+
+[[test.steps]]
+action = "EXISTS"
+key = "conformance:kv:ghost"
+expect_code = "Ok"
+expect_field = { exists = false }
+
+# ── Binary Values ─────────────────────────────────────────────────────
+
+[[test]]
+name = "binary_value_roundtrip"
+description = "SET/GET preserves arbitrary binary data"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:binary"
+value_base64 = "AAECAP8="
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:binary"
+expect_code = "Ok"
+expect_value_base64 = "AAECAP8="
+
+[[test]]
+name = "empty_value"
+description = "SET/GET handles empty values"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:kv:empty"
+value = ""
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:kv:empty"
+expect_code = "Ok"
+expect_value = ""

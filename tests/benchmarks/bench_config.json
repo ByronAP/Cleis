@@ -1,0 +1,17 @@
+{
+    "host": "127.0.0.1",
+    "port": 6380,
+    "redis_port": 6379,
+    "transport": "cleisbin",
+    "tls": true,
+    "operations": 10000,
+    "warmup_ops": 1000,
+    "value_size": 256,
+    "benchmarks": [
+        "set",
+        "get",
+        "mixed",
+        "txn_commit",
+        "txn_exec"
+    ]
+}

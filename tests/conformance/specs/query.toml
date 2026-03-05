@@ -1,0 +1,89 @@
+# Query & Subscription Conformance Tests
+# Tests: QUERY (0x0030), SUBSCRIBE (0x0031), UNSUBSCRIBE (0x0032)
+
+[[test]]
+name = "cql_set_and_select"
+description = "CQL SET writes a value, SELECT retrieves it"
+transport = "all"
+
+[[test.steps]]
+action = "QUERY"
+cql = "SET 'conformance:cql:name' 'alice'"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "QUERY"
+cql = "GET 'conformance:cql:name'"
+expect_code = "Ok"
+expect_field = { value = "alice" }
+
+[[test]]
+name = "cql_select_with_prefix"
+description = "SELECT with WHERE prefix filter"
+transport = "all"
+
+[[test.steps]]
+action = "QUERY"
+cql = "SET 'conformance:cql:users:1' '{\"name\":\"alice\"}'"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "QUERY"
+cql = "SET 'conformance:cql:users:2' '{\"name\":\"bob\"}'"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "QUERY"
+cql = "SELECT * WHERE key STARTS WITH 'conformance:cql:users:'"
+expect_code = "Ok"
+expect_min_rows = 2
+
+[[test]]
+name = "cql_delete"
+description = "CQL DELETE removes a key"
+transport = "all"
+
+[[test.steps]]
+action = "QUERY"
+cql = "SET 'conformance:cql:del' 'goodbye'"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "QUERY"
+cql = "DELETE 'conformance:cql:del'"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:cql:del"
+expect_code = "NotFound"
+
+[[test]]
+name = "cql_select_with_limit"
+description = "SELECT respects LIMIT clause"
+transport = "all"
+
+[[test.steps]]
+action = "MSET"
+entries = [
+  { key = "conformance:cql:limit:a", value = "1" },
+  { key = "conformance:cql:limit:b", value = "2" },
+  { key = "conformance:cql:limit:c", value = "3" },
+]
+expect_code = "Ok"
+
+[[test.steps]]
+action = "QUERY"
+cql = "SELECT * WHERE key STARTS WITH 'conformance:cql:limit:' LIMIT 2"
+expect_code = "Ok"
+expect_row_count = 2
+
+[[test]]
+name = "cql_syntax_error"
+description = "Invalid CQL returns SyntaxError"
+transport = "all"
+
+[[test.steps]]
+action = "QUERY"
+cql = "THIS IS NOT VALID CQL"
+expect_code = "SyntaxError"

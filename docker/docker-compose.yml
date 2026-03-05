@@ -1,0 +1,28 @@
+# =============================================================================
+# Cleis - Single Node Docker Compose
+# =============================================================================
+# Runs a single Cleis server instance for local development and testing.
+#
+# Usage:
+#   docker compose -f docker/docker-compose.yml up --build
+#   docker compose -f docker/docker-compose.yml down
+#
+# Connect via CLI:
+#   docker compose exec cleis cleis-cli
+#
+# Ports:
+#   6380 - CleisBin protocol (TCP + QUIC/UDP)
+#   6381 - gRPC API
+#   6382 - Admin dashboard and Prometheus metrics
+# =============================================================================
+
+services:
+  cleis:
+    build: ..
+    ports:
+      - "6380:6380"   # CleisBin protocol (TCP + QUIC/UDP)
+      - "6381:6381"   # gRPC API
+      - "6382:6382"   # Admin dashboard and Prometheus metrics
+    volumes:
+      - ./configs/single/node1.toml:/config/cleis.toml:ro
+    command: ["--config", "/config/cleis.toml"]

@@ -1,0 +1,55 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'application'
+}
+
+group = 'io.cleis'
+version = '0.1.0'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+    withJavadocJar()
+    withSourcesJar()
+}
+
+application {
+    mainClass = project.findProperty('mainClass') ?: 'io.cleis.client.Benchmark'
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation 'org.msgpack:msgpack-core:0.9.8'
+    implementation 'io.grpc:grpc-core:1.63.0'
+    implementation 'io.grpc:grpc-stub:1.63.0'
+    implementation 'io.grpc:grpc-netty-shaded:1.63.0'
+    implementation 'io.grpc:grpc-protobuf:1.63.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.0'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+publishing {
+    publications {
+        maven(MavenPublication) {
+            from components.java
+            pom {
+                name = 'Cleis Client'
+                description = 'Official Java/Kotlin client for the Cleis distributed key-value store'
+                url = 'https://github.com/cleis-db/cleis'
+                licenses {
+                    license {
+                        name = 'MIT License'
+                        url = 'https://opensource.org/licenses/MIT'
+                    }
+                }
+            }
+        }
+    }
+}

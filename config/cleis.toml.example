@@ -1,0 +1,166 @@
+# =============================================================================
+# Cleis Server Configuration
+# =============================================================================
+# Copy this file to cleis.toml and adjust for your deployment.
+#
+# Usage:
+#   cargo run -p cleis-server -- --config config/cleis.toml
+#   docker run -v ./cleis.toml:/etc/cleis/cleis.toml cleis-local
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Server — Network listeners and connection limits
+# -----------------------------------------------------------------------------
+[server]
+# CleisBin TCP listener address.
+bind = "0.0.0.0:6380"
+
+# gRPC listener address (client-facing RPCs: Get, Set, Subscribe, etc.).
+grpc_bind = "0.0.0.0:6381"
+
+# Admin HTTP listener (metrics, dashboard, admin gRPC).
+admin_bind = "0.0.0.0:6382"
+
+# QUIC listener address (same protocol as TCP, but over QUIC/UDP).
+quic_bind = "0.0.0.0:6383"
+
+# Maximum concurrent client connections (0 = unlimited).
+max_connections = 10000
+
+# Per-connection receive buffer size in bytes.
+recv_buffer_size = 65536
+
+# Per-connection send buffer size in bytes.
+send_buffer_size = 65536
+
+# -----------------------------------------------------------------------------
+# Engine — Shard configuration and limits
+# -----------------------------------------------------------------------------
+[engine]
+# Number of shards. Each shard runs on a dedicated tokio task.
+# Must be a power of 2 for optimal hash distribution. Default: 1024.
+shard_count = 1024
+
+# Bounded channel capacity per shard for async message dispatch.
+# When full, clients receive ServerBusy after a 5-second timeout.
+channel_capacity = 8192
+
+# Default transaction timeout in seconds. Transactions exceeding this
+# are auto-aborted by the background reaper.
+default_txn_timeout_secs = 30
+
+# Maximum key size in bytes. Keys exceeding this are rejected.
+max_key_size = 1024
+
+# Maximum value size in bytes. Values exceeding this are rejected.
+max_value_size = 67108864  # 64 MiB
+
+# -----------------------------------------------------------------------------
+# Memory — Usage limits and eviction
+# -----------------------------------------------------------------------------
+[memory]
+# Maximum memory budget in bytes (0 = unlimited).
+# When exceeded, the eviction policy is applied.
+max_memory = 0
+
+# Eviction policy: "noeviction", "lru", "lfu", "random", "ttl".
+# "noeviction" rejects writes when memory is full.
+eviction_policy = "noeviction"
+
+# -----------------------------------------------------------------------------
+# Storage — Persistence configuration
+# -----------------------------------------------------------------------------
+[storage]
+# Storage backend: "memory" (testing only), "wal" (default), "rocksdb".
+backend = "wal"
+
+# Directory for WAL files and snapshots.
+data_dir = "./data"
+
+# WAL fsync policy: "always" (every write), "everysec" (once per second),
+# "no" (OS decides). Trade-off: durability vs write throughput.
+fsync_policy = "everysec"
+
+# Maximum WAL file size in bytes before rotation. Default: 256 MiB.
+max_wal_file_size = 268435456
+
+# Snapshot interval in seconds. A background task takes per-shard snapshots
+# at this interval. Set to 0 to disable automatic snapshots.
+snapshot_interval_secs = 300
+
+# -----------------------------------------------------------------------------
+# TLS — Transport Layer Security (optional)
+# -----------------------------------------------------------------------------
+# [tls]
+# cert_file = "/path/to/server.crt"
+# key_file = "/path/to/server.key"
+# ca_file = "/path/to/ca.crt"          # For mutual TLS (mTLS)
+# require_client_cert = false
+
+# -----------------------------------------------------------------------------
+# Auth — Authentication and access control (optional)
+# -----------------------------------------------------------------------------
+# [auth]
+# # Enable authentication. When enabled, clients must AUTH before commands.
+# enabled = false
+#
+# # User definitions with passwords and ACL rules.
+# [[auth.users]]
+# username = "admin"
+# password = "changeme"
+# acl = ["*"]                          # All commands allowed
+#
+# [[auth.users]]
+# username = "readonly"
+# password = "changeme"
+# acl = ["GET", "MGET", "EXISTS", "QUERY", "SUBSCRIBE", "PING", "INFO"]
+
+# -----------------------------------------------------------------------------
+# Cluster — Multi-node deployment (optional)
+# -----------------------------------------------------------------------------
+# [cluster]
+# # Unique node ID (must be unique across the cluster).
+# node_id = 1
+#
+# # Cluster sync mode: "async", "strict", "acid".
+# #   async  — writes ack immediately, replicate in background (fastest, risk of data loss)
+# #   strict — writes ack after quorum replication (balanced)
+# #   acid   — writes ack after all replicas confirm (slowest, strongest durability)
+# sync_mode = "strict"
+#
+# # Gossip listener address for SWIM failure detection.
+# gossip_bind = "0.0.0.0:6390"
+#
+# # Raft listener address for metadata consensus.
+# raft_bind = "0.0.0.0:6383"
+#
+# # Seed nodes for initial cluster discovery (comma-separated).
+# seeds = ["node2:6390", "node3:6390"]
+#
+# # Replication factor: number of replica copies per shard (0 = no replication).
+# replication_factor = 1
+#
+# # Swarm authentication — all nodes in the swarm MUST share the same name/password.
+# # If swarm_password is empty, peer authentication is disabled (NOT recommended).
+# swarm_name = "my-swarm"
+# swarm_password = "change-me-to-a-strong-secret"
+
+# -----------------------------------------------------------------------------
+# Logging — Structured logging via tracing
+# -----------------------------------------------------------------------------
+[logging]
+# Log level: "trace", "debug", "info", "warn", "error".
+level = "info"
+
+# Log format: "full" (human-readable), "json" (structured), "compact".
+format = "full"
+
+# -----------------------------------------------------------------------------
+# Metrics — Prometheus and OpenTelemetry (optional)
+# -----------------------------------------------------------------------------
+[metrics]
+# Enable Prometheus metrics endpoint at /metrics on the admin port.
+prometheus = true
+
+# # OpenTelemetry OTLP exporter endpoint (optional).
+# otlp_endpoint = "http://localhost:4317"

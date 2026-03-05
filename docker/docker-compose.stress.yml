@@ -1,0 +1,55 @@
+# =============================================================================
+# Cleis - Stress Test Configurations
+# =============================================================================
+# Provides standalone profiles with forced engine modes for stress testing.
+# Used by tests/stress/run_stress.py to exercise inline vs channeled paths.
+#
+# Usage (via orchestrator):
+#   docker compose -f docker/docker-compose.stress.yml --profile inline up --build -d
+#   docker compose -f docker/docker-compose.stress.yml --profile channeled up --build -d
+# =============================================================================
+
+x-cleis-common: &cleis-common
+  image: cleis-local
+  build: ..
+
+services:
+  cleis-inline:
+    <<: *cleis-common
+    profiles: ["inline"]
+    ports:
+      - "6480:6380/tcp"   # CleisBin TCP (offset to avoid conflicts)
+      - "6480:6380/udp"   # CleisBin QUIC
+      - "6481:6381/tcp"   # gRPC
+      - "6482:6382/tcp"   # Admin + metrics
+    volumes:
+      - ./configs/stress/inline.toml:/config/cleis.toml:ro
+      - stress-cold-inline:/data/cleis/cold
+    command: ["--config", "/config/cleis.toml"]
+    deploy:
+      resources:
+        limits:
+          memory: 256M      # Force OOM conditions quickly
+
+  cleis-channeled:
+    <<: *cleis-common
+    profiles: ["channeled"]
+    ports:
+      - "6580:6380/tcp"   # CleisBin TCP (offset to avoid conflicts)
+      - "6580:6380/udp"   # CleisBin QUIC
+      - "6581:6381/tcp"   # gRPC
+      - "6582:6382/tcp"   # Admin + metrics
+    volumes:
+      - ./configs/stress/channeled.toml:/config/cleis.toml:ro
+      - stress-cold-channeled:/data/cleis/cold
+    command: ["--config", "/config/cleis.toml"]
+    deploy:
+      resources:
+        limits:
+          memory: 256M      # Force OOM conditions quickly
+
+volumes:
+  stress-cold-inline:
+    driver: local
+  stress-cold-channeled:
+    driver: local

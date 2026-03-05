@@ -1,0 +1,24 @@
+[package]
+name = "cleis-benchmark"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+description = "Native benchmark tool for Cleis (equivalent to redis-benchmark)"
+
+[[bin]]
+name = "cleis-benchmark"
+path = "src/main.rs"
+
+[[bin]]
+name = "cleis-populate"
+path = "src/populate.rs"
+
+[dependencies]
+clap = { workspace = true }
+tokio = { workspace = true }
+rmp-serde = { workspace = true }
+serde = { workspace = true }
+rustls = { workspace = true }
+tokio-rustls = { workspace = true }
+rustls-pki-types = "1"
+webpki-roots = "1"

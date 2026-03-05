@@ -1,0 +1,12 @@
+[server]
+bind_address = "0.0.0.0"
+
+[cluster]
+node_id = 2
+mode = "swarm"
+default_sync = "async"
+peer_nodes = [
+    "node1:6390", "node2:6390", "node3:6390", "node4:6390", "node5:6390", "node6:6390"
+]
+swarm_name = "cleis-swarm"
+swarm_password = "changeme"

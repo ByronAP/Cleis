@@ -1,0 +1,168 @@
+// Cleis administrative gRPC API.
+//
+// This service provides monitoring and management endpoints for Cleis nodes.
+// It is typically exposed on a separate port from the client-facing API and
+// may be restricted by ACL rules.
+
+syntax = "proto3";
+package cleis.admin.v1;
+
+// Admin is the administrative gRPC service for monitoring and managing
+// a Cleis node.
+service Admin {
+  // NodeInfo returns runtime statistics for the local node.
+  rpc NodeInfo(NodeInfoRequest) returns (NodeInfoResponse);
+
+  // ClusterInfo returns the current cluster topology and node states.
+  rpc ClusterInfo(ClusterInfoRequest) returns (ClusterInfoResponse);
+
+  // ShardMap returns the current shard-to-node assignment table.
+  rpc ShardMap(ShardMapRequest) returns (ShardMapResponse);
+
+  // SlowLog returns recent slow queries that exceeded the configured threshold.
+  rpc SlowLog(SlowLogRequest) returns (SlowLogResponse);
+
+  // TriggerSnapshot forces an immediate persistence snapshot.
+  rpc TriggerSnapshot(TriggerSnapshotRequest) returns (TriggerSnapshotResponse);
+
+  // IndexList returns all secondary indexes, optionally filtered by collection.
+  rpc IndexList(IndexListRequest) returns (IndexListResponse);
+}
+
+// --- Node Info ---
+
+// NodeInfoRequest has no parameters; it returns stats for the local node.
+message NodeInfoRequest {}
+
+// NodeInfoResponse contains runtime statistics for a single Cleis node.
+message NodeInfoResponse {
+  // The unique node identifier within the cluster.
+  uint64 node_id = 1;
+  // The Cleis server version string (e.g., "0.1.0").
+  string version = 2;
+  // Seconds since the server process started.
+  uint64 uptime_seconds = 3;
+  // Number of currently connected clients.
+  uint64 connected_clients = 4;
+  // Current memory usage in bytes.
+  uint64 used_memory_bytes = 5;
+  // Maximum configured memory limit in bytes.
+  uint64 max_memory_bytes = 6;
+  // Total number of keys stored across all shards.
+  uint64 total_keys = 7;
+  // Cumulative number of commands processed since startup.
+  uint64 total_commands_processed = 8;
+}
+
+// --- Cluster Info ---
+
+// ClusterInfoRequest has no parameters.
+message ClusterInfoRequest {}
+
+// ClusterInfoResponse describes the current cluster topology.
+message ClusterInfoResponse {
+  // Total number of nodes in the cluster.
+  uint64 node_count = 1;
+  // The current shard map version (monotonically increasing).
+  uint64 shard_map_version = 2;
+  // Per-node information.
+  repeated ClusterNodeInfo nodes = 3;
+}
+
+// ClusterNodeInfo describes a single node within the cluster.
+message ClusterNodeInfo {
+  // The unique node identifier.
+  uint64 node_id = 1;
+  // The node's advertised address (host:port).
+  string address = 2;
+  // The node's current state: "alive", "suspect", "dead", or "left".
+  string state = 3;
+}
+
+// --- Shard Map ---
+
+// ShardMapRequest has no parameters.
+message ShardMapRequest {}
+
+// ShardMapResponse returns the full shard assignment table.
+message ShardMapResponse {
+  // The shard map version (monotonically increasing, updated via Raft).
+  uint64 version = 1;
+  // One entry per shard (up to 1024 entries).
+  repeated ShardAssignment assignments = 2;
+}
+
+// ShardAssignment maps a shard to its primary and replica nodes.
+message ShardAssignment {
+  // The shard identifier (0..1023).
+  uint32 shard_id = 1;
+  // The node ID that owns the primary copy of this shard.
+  uint64 primary_node = 2;
+  // Node IDs holding replica copies of this shard.
+  repeated uint64 replica_nodes = 3;
+}
+
+// --- Slow Log ---
+
+// SlowLogRequest retrieves recent slow-log entries.
+message SlowLogRequest {
+  // Maximum number of entries to return. Defaults to 10 if zero.
+  uint32 count = 1;
+}
+
+// SlowLogResponse contains the requested slow-log entries.
+message SlowLogResponse {
+  // The slow-log entries, ordered from most recent to oldest.
+  repeated SlowLogEntry entries = 1;
+}
+
+// SlowLogEntry records a single command that exceeded the slow-log threshold.
+message SlowLogEntry {
+  // Monotonically increasing entry identifier.
+  uint64 id = 1;
+  // Unix timestamp (seconds) when the command started.
+  uint64 timestamp = 2;
+  // Command execution duration in microseconds.
+  uint64 duration_us = 3;
+  // The command string that was executed.
+  string command = 4;
+}
+
+// --- Snapshot ---
+
+// TriggerSnapshotRequest has no parameters.
+message TriggerSnapshotRequest {}
+
+// TriggerSnapshotResponse indicates whether the snapshot was initiated.
+message TriggerSnapshotResponse {
+  // True if the snapshot was successfully triggered.
+  bool ok = 1;
+}
+
+// --- Index Management ---
+
+// IndexListRequest retrieves secondary indexes, optionally filtered.
+message IndexListRequest {
+  // Optional collection name filter. Empty string returns all indexes.
+  string collection = 1;
+}
+
+// IndexListResponse contains the matching secondary indexes.
+message IndexListResponse {
+  // The secondary indexes matching the filter.
+  repeated IndexInfo indexes = 1;
+}
+
+// IndexInfo describes a single secondary index.
+message IndexInfo {
+  // The index name (e.g., "idx_users_email").
+  string name = 1;
+  // The collection (namespace) the index belongs to.
+  string collection = 2;
+  // The JSON field path the index covers (e.g., "$.email").
+  string field_path = 3;
+  // The index type: "HASH", "BTREE", or "FULLTEXT".
+  string index_type = 4;
+  // Approximate number of keys in the index.
+  uint64 estimated_keys = 5;
+}

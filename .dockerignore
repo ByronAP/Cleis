@@ -1,0 +1,44 @@
+# =============================================================================
+# Cleis Docker Build Ignore List
+# =============================================================================
+# Excludes files and directories that are not needed inside the Docker build
+# context. This reduces build context size and speeds up image builds.
+# =============================================================================
+
+# Rust build artifacts (can be gigabytes; rebuilt inside the container)
+target/
+
+# Version control
+.git/
+
+# Cargo build configuration (container uses its own CPU-generic flags)
+.cargo/
+
+# Claude Code AI assistant files
+.claude/
+CLAUDE.md
+
+# Docker configuration files (not needed inside the build)
+docker/
+docker-compose*.yml
+Dockerfile
+Dockerfile.*
+docker-bake.hcl
+.dockerignore
+
+# Documentation (not needed in the production image)
+docs/
+
+# .NET client libraries (not needed in the server image)
+clients/
+
+# Editor and IDE files
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# OS-specific files
+.DS_Store
+Thumbs.db

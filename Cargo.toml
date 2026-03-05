@@ -1,0 +1,152 @@
+# =============================================================================
+# Cleis Workspace Root
+# =============================================================================
+# Cleis is a high-performance in-memory key-value store built in Rust.
+# This workspace manifest defines all member crates, shared dependency versions,
+# and common package metadata.
+#
+# Crate dependency layers (lower layers must never depend on higher layers):
+#   Layer 0 (no internal deps):  cleis-core, cleis-codec
+#   Layer 1:                      cleis-storage, cleis-mvcc
+#   Layer 2:                      cleis-engine, cleis-cql, cleis-raft
+#   Layer 3:                      cleis-cluster
+#   Layer 4:                      cleis-server, cleis-admin
+#   Layer 5:                      cleis-cli, cleis-benchmark
+#
+# Build:   cargo build --workspace
+# Test:    cargo test --workspace
+# Lint:    cargo clippy --workspace
+# Format:  cargo fmt --all
+# =============================================================================
+
+[workspace]
+resolver = "2"
+members = [
+    # Layer 0: Foundation crates with no internal dependencies
+    "crates/cleis-core",
+    "crates/cleis-codec",
+    # Layer 1: Storage and MVCC
+    "crates/cleis-storage",
+    "crates/cleis-mvcc",
+    # Layer 2: Engine, query language, and consensus
+    "crates/cleis-engine",
+    "crates/cleis-cql",
+    "crates/cleis-raft",
+    # Layer 3: Cluster coordination
+    "crates/cleis-cluster",
+    # Layer 4: Server and administration
+    "crates/cleis-server",
+    "crates/cleis-admin",
+    # Layer 5: User-facing binaries
+    "crates/cleis-cli",
+    "crates/cleis-benchmark",
+]
+exclude = [
+    "tests/benchmarks/rust-bench",
+    "tests/benchmarks/drivers/rust_bench",
+    "clients/rust",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+
+# =============================================================================
+# Shared Dependencies
+# =============================================================================
+# All dependency versions are pinned here and inherited by member crates via
+# `workspace = true`. This ensures consistent versions across the workspace
+# and simplifies upgrades.
+# =============================================================================
+
+[workspace.dependencies]
+# --- Core utilities ---
+bytes = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+futures = "0.3"
+ordered-float = { version = "4", features = ["serde"] }
+indexmap = { version = "2", features = ["serde"] }
+uuid = { version = "1", features = ["v7"] }          # v7 for time-ordered UUIDs
+
+# --- Async runtime ---
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["codec"] }
+
+# --- Concurrency primitives ---
+parking_lot = "0.12"
+crossbeam-epoch = "0.9"     # Epoch-based memory reclamation
+papaya = "0.1"              # Concurrent hash map
+dashmap = "6"               # Sharded concurrent hash map (used for write locks)
+arc-swap = "1"              # Lock-free Arc swapping (VersionChain heads, ShardMap)
+ahash = "0.8"               # Fast non-cryptographic hashing
+
+# --- Codec and serialization ---
+rmp-serde = "1"             # MessagePack (CleisBin payload format)
+rmp = "0.8"                 # Raw msgpack encode/decode (manual binary encoding)
+serde_bytes = "0.11"        # Serialize Vec<u8> as msgpack binary (not array)
+lz4_flex = "0.11"           # LZ4 compression for COMPRESS flag
+bitflags = "2"              # FrameFlags bitmask
+bincode = { version = "2", features = ["serde"] }
+crc32fast = "1"             # CRC32 checksums for WAL integrity
+memmap2 = "0.9"             # Memory-mapped file I/O for snapshots
+
+# --- Query engine (CQL) ---
+logos = "0.14"              # Lexer generator
+winnow = "0.6"              # Parser combinator
+
+# --- Networking ---
+tonic = "0.12"              # gRPC server and client
+tonic-build = "0.12"        # gRPC code generation (build dependency)
+prost = "0.13"              # Protocol Buffers runtime
+rustls = { version = "0.23", features = ["ring"] }  # TLS (ring crypto provider)
+rustls-pemfile = "2"        # PEM certificate parsing
+tokio-rustls = "0.26"       # Async TLS streams
+axum = "0.7"                # HTTP framework (admin dashboard, metrics endpoint)
+axum-server = { version = "0.7", features = ["tls-rustls"] }  # TLS HTTP server for admin
+tokio-stream = "0.1"        # Stream utilities for gRPC streaming
+quinn = "0.11"              # QUIC transport
+rcgen = "0.13"              # Self-signed certificate generation (dev/testing)
+
+# --- Cluster consensus and membership ---
+openraft = "0.9"            # Raft consensus (metadata-only, not data path)
+rand = "0.8"                # Random number generation (SWIM protocol, jitter)
+
+# --- Observability ---
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-opentelemetry = "0.22"
+opentelemetry-otlp = "0.17"
+prometheus-client = "0.22"  # Prometheus metrics exposition
+
+# --- CLI ---
+clap = { version = "4", features = ["derive"] }
+rustyline = "15"            # Interactive REPL with line editing
+
+# --- Testing ---
+criterion = { version = "0.5", features = ["html_reports"] }
+proptest = "1"              # Property-based testing (codec round-trips, MVCC invariants)
+insta = "1"                 # Snapshot testing
+
+# --- Miscellaneous ---
+rust-embed = "8"            # Embed static assets (admin dashboard)
+glob = "0.3"                # File glob pattern matching
+argon2 = "0.5"              # Password hashing (ACL authentication)
+toml = "0.8"                # Configuration file parsing
+sysinfo = "0.32"            # System memory detection (auto max_memory)
+
+# --- Internal crates ---
+cleis-core = { path = "crates/cleis-core" }
+cleis-codec = { path = "crates/cleis-codec" }
+cleis-storage = { path = "crates/cleis-storage", features = ["disk-tier"] }
+cleis-mvcc = { path = "crates/cleis-mvcc" }
+cleis-engine = { path = "crates/cleis-engine" }
+cleis-cql = { path = "crates/cleis-cql" }
+cleis-raft = { path = "crates/cleis-raft" }
+cleis-cluster = { path = "crates/cleis-cluster" }
+cleis-server = { path = "crates/cleis-server" }
+cleis-admin = { path = "crates/cleis-admin" }
+cleis-cli = { path = "crates/cleis-cli" }

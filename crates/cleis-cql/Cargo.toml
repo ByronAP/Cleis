@@ -1,0 +1,18 @@
+[package]
+name = "cleis-cql"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cleis-core = { workspace = true }
+cleis-engine = { workspace = true }
+bytes = { workspace = true }
+serde = { workspace = true }
+logos = { workspace = true }
+winnow = { workspace = true }
+ordered-float = { workspace = true }
+indexmap = { workspace = true }
+
+[dev-dependencies]
+insta = { workspace = true }
+proptest = { workspace = true }

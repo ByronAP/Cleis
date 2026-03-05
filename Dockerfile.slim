@@ -1,0 +1,105 @@
+# =============================================================================
+# Cleis Ultra-Slim Dockerfile (scratch)
+# =============================================================================
+# Produces a minimal production image (~10–15 MB) containing only the
+# statically-linked Cleis binaries and CA certificates. No shell, no libc,
+# no package manager — attack surface near zero.
+#
+# Build (single arch):
+#   docker buildx build -f Dockerfile.slim -t cleis:slim .
+#
+# Build (multi-arch):
+#   docker buildx bake slim
+#
+# Ports:
+#   6380 - CleisBin protocol (TCP) and QUIC transport (UDP)
+#   6381 - gRPC API
+#   6382 - Admin dashboard and Prometheus metrics
+#   6383 - SWIM gossip protocol (UDP, cluster mode only)
+#   6390 - Raft consensus (TCP, cluster mode only)
+#
+# For a debuggable variant with a shell, see Dockerfile.debug.
+# For the legacy debian-based build, see Dockerfile.
+# =============================================================================
+
+# ---------------------------------------------------------------------------
+# Stage 1: Cross-compile with musl for fully static binaries
+# ---------------------------------------------------------------------------
+FROM rust:bookworm AS builder
+
+# Accept the target platform from Docker Buildx
+ARG TARGETPLATFORM
+
+# Install musl cross-compilation toolchains and protobuf compiler
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        protobuf-compiler \
+        cmake \
+        musl-tools \
+        gcc-aarch64-linux-gnu \
+        gcc-arm-linux-gnueabihf \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install all musl Rust targets
+RUN rustup target add \
+    x86_64-unknown-linux-musl \
+    aarch64-unknown-linux-musl \
+    armv7-unknown-linux-musleabihf
+
+# Configure cross-compilation linkers
+ENV CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc \
+    AR_aarch64_unknown_linux_musl=aarch64-linux-gnu-ar \
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc \
+    CC_armv7_unknown_linux_musleabihf=arm-linux-gnueabihf-gcc \
+    AR_armv7_unknown_linux_musleabihf=arm-linux-gnueabihf-ar \
+    CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER=arm-linux-gnueabihf-gcc
+
+WORKDIR /usr/src/cleis
+COPY . .
+
+# Build static binaries for the target architecture.
+# RUSTFLAGS ensures fully static linking with musl.
+RUN set -eux; \
+    case "${TARGETPLATFORM}" in \
+        linux/amd64)  RUST_TARGET="x86_64-unknown-linux-musl" ;; \
+        linux/arm64)  RUST_TARGET="aarch64-unknown-linux-musl" ;; \
+        linux/arm/v7) RUST_TARGET="armv7-unknown-linux-musleabihf" ;; \
+        *)            echo "Unsupported platform: ${TARGETPLATFORM}" && exit 1 ;; \
+    esac; \
+    RUSTFLAGS="-C target-feature=+crt-static" \
+    cargo build --release \
+        --target="${RUST_TARGET}" \
+        -p cleis-server \
+        -p cleis-cli; \
+    # Move binaries to a known location for the next stage
+    mkdir -p /out; \
+    cp "target/${RUST_TARGET}/release/cleis-server" /out/cleis-server; \
+    cp "target/${RUST_TARGET}/release/cleis-cli" /out/cleis-cli; \
+    # Strip binaries to minimize size
+    case "${TARGETPLATFORM}" in \
+        linux/amd64)  strip /out/cleis-server /out/cleis-cli ;; \
+        linux/arm64)  aarch64-linux-gnu-strip /out/cleis-server /out/cleis-cli ;; \
+        linux/arm/v7) arm-linux-gnueabihf-strip /out/cleis-server /out/cleis-cli ;; \
+    esac
+
+# ---------------------------------------------------------------------------
+# Stage 2: Scratch runtime — nothing but the binary and CA certs
+# ---------------------------------------------------------------------------
+FROM scratch
+
+# CA certificates for TLS connections (e.g., cluster communication, webhooks)
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+
+# Static binaries — no libc, no dynamic linking
+COPY --from=builder /out/cleis-server /cleis-server
+COPY --from=builder /out/cleis-cli /cleis-cli
+
+# Expose all Cleis network ports.
+# 6380: CleisBin TCP + QUIC UDP
+# 6381: gRPC API
+# 6382: Admin dashboard and Prometheus /metrics
+# 6383: SWIM gossip (UDP, cluster mode only)
+# 6390: Raft consensus (TCP, cluster mode only)
+EXPOSE 6380/tcp 6380/udp 6381/tcp 6382/tcp 6383/udp 6390/tcp
+
+ENTRYPOINT ["/cleis-server"]

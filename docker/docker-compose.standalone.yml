@@ -1,0 +1,71 @@
+# =============================================================================
+# Cleis - Standalone Mode with Redis Comparison
+# =============================================================================
+# Runs Cleis in standalone mode alongside a Redis instance for benchmarking
+# and feature comparison. Cleis uses default configuration (no config file
+# mounted), which binds to 0.0.0.0 with sync_mode=acid.
+#
+# Usage:
+#   docker compose -f docker/docker-compose.standalone.yml up --build
+#
+# Cleis ports:
+#   6380 - CleisBin protocol (TCP + QUIC/UDP)
+#   6381 - gRPC API
+#   6382 - Admin dashboard and Prometheus metrics
+#   6383 - SWIM gossip (UDP, unused in standalone)
+#   6384 - Reserved (mapped from container port 6379)
+#
+# Redis port:
+#   6379 - Redis TLS (requires certs in docker/redis-certs/)
+# =============================================================================
+
+services:
+  cleis-standalone:
+    image: cleis-local
+    build: ..
+    ports:
+      - "6380:6380/tcp"   # CleisBin TCP
+      - "6380:6380/udp"   # CleisBin QUIC
+      - "6381:6381/tcp"   # gRPC API
+      - "6382:6382/tcp"   # Admin dashboard and metrics
+      - "6383:6383/udp"   # SWIM gossip (unused in standalone)
+      - "6384:6379/tcp"   # Mapped for tooling compatibility
+    # No config file mounted: uses built-in defaults.
+    # Defaults: bind 0.0.0.0, sync_mode=acid, single-node mode.
+    volumes:
+      - ./configs/stress/standalone.toml:/config/cleis.toml:ro
+      - cleis-colddata:/data/cleis/cold   # Tiered cold storage (sled)
+    command: ["--config", "/config/cleis.toml"]
+    deploy:
+      resources:
+        limits:
+          memory: 256M      # Stress test: force OOM conditions quickly
+
+  # Redis instance for A/B benchmarking against Cleis.
+  # Configured with TLS enabled, AOF persistence disabled.
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"       # Redis TLS port
+    volumes:
+      - ./redis-certs:/certs
+    command:
+      - redis-server
+      - "--appendonly"
+      - "no"              # Disable AOF for fair in-memory comparison
+      - "--tls-port"
+      - "6379"
+      - "--port"
+      - "0"               # Disable non-TLS port
+      - "--tls-cert-file"
+      - "/certs/redis.crt"
+      - "--tls-key-file"
+      - "/certs/redis.key"
+      - "--tls-ca-cert-file"
+      - "/certs/redis.crt"
+      - "--tls-auth-clients"
+      - "no"              # No mutual TLS required
+
+volumes:
+  cleis-colddata:
+    driver: local

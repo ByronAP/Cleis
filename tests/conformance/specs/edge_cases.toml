@@ -1,0 +1,109 @@
+# Edge Case Conformance Tests
+# Tests concurrent requests, compression, large payloads, and connection handling.
+
+[[test]]
+name = "concurrent_requests"
+description = "Multiple pipelined requests return correct responses (correlation ID matching)"
+transport = "all"
+
+[[test.steps]]
+action = "MSET"
+entries = [
+  { key = "conformance:edge:conc_a", value = "alpha" },
+  { key = "conformance:edge:conc_b", value = "bravo" },
+  { key = "conformance:edge:conc_c", value = "charlie" },
+  { key = "conformance:edge:conc_d", value = "delta" },
+]
+expect_code = "Ok"
+
+[[test.steps]]
+action = "PARALLEL_GET"
+keys = [
+  "conformance:edge:conc_a",
+  "conformance:edge:conc_b",
+  "conformance:edge:conc_c",
+  "conformance:edge:conc_d",
+]
+expect_values = ["alpha", "bravo", "charlie", "delta"]
+
+[[test]]
+name = "compressed_payload"
+description = "Client handles FLAG_COMPRESS on responses"
+transport = "cleisbin"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:edge:compress"
+value_repeat = { char = "A", count = 10000 }
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:edge:compress"
+request_flags = ["COMPRESS"]
+expect_code = "Ok"
+expect_value_length = 10000
+
+[[test]]
+name = "large_payload"
+description = "SET/GET with a 1 MB value"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:edge:large"
+value_size_bytes = 1048576
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:edge:large"
+expect_code = "Ok"
+expect_value_size = 1048576
+
+[[test]]
+name = "special_chars_in_key"
+description = "Keys with special characters are handled correctly"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:edge:special/chars:with.dots:and-dashes:and_underscores"
+value = "special"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:edge:special/chars:with.dots:and-dashes:and_underscores"
+expect_code = "Ok"
+expect_value = "special"
+
+[[test]]
+name = "unicode_key_and_value"
+description = "Unicode keys and values roundtrip correctly"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:edge:日本語テスト"
+value = "こんにちは世界 🌍"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:edge:日本語テスト"
+expect_code = "Ok"
+expect_value = "こんにちは世界 🌍"
+
+[[test]]
+name = "rapid_set_get_cycle"
+description = "1000 rapid SET+GET cycles complete without error"
+transport = "all"
+
+[[test.steps]]
+action = "LOOP"
+count = 1000
+steps = [
+  { action = "SET", key_template = "conformance:edge:rapid:{i}", value_template = "val_{i}", expect_code = "Ok" },
+  { action = "GET", key_template = "conformance:edge:rapid:{i}", expect_code = "Ok", expect_value_template = "val_{i}" },
+]

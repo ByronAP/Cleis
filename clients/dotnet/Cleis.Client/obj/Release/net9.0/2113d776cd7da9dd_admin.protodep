@@ -1,0 +1,2 @@
+obj\Release\net9.0/Admin.cs \
+obj\Release\net9.0/AdminGrpc.cs: ../../../proto/admin.proto

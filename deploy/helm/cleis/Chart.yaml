@@ -1,0 +1,14 @@
+apiVersion: v2
+name: cleis
+description: A Helm chart for deploying Cleis — high-performance in-memory key-value store
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - database
+  - key-value
+  - in-memory
+  - cache
+home: https://github.com/example/cleis
+maintainers:
+  - name: Cleis Authors

@@ -1,0 +1,66 @@
+# =============================================================================
+# Cleis Fuzz Testing — cargo-fuzz Project
+# =============================================================================
+# This is a standalone cargo-fuzz project (outside the workspace) that tests
+# critical input parsing paths for memory-safety and robustness.
+#
+# Usage (requires nightly Rust and cargo-fuzz):
+#
+#   rustup install nightly
+#   cargo install cargo-fuzz
+#
+#   cargo +nightly fuzz run fuzz_frame_decode
+#   cargo +nightly fuzz run fuzz_cql_parse
+#   cargo +nightly fuzz run fuzz_wal_parse
+#   cargo +nightly fuzz run fuzz_config_toml
+#
+# Each target will run indefinitely until interrupted (Ctrl-C) or until a
+# crash is found. Crashes are saved to fuzz/artifacts/<target_name>/.
+# =============================================================================
+
+[package]
+name = "cleis-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+bytes = { version = "1" }
+toml = "0.8"
+serde = { version = "1", features = ["derive"] }
+tokio-util = { version = "0.7", features = ["codec"] }
+
+# Internal crates — path references relative to fuzz/
+cleis-codec   = { path = "../crates/cleis-codec" }
+cleis-cql     = { path = "../crates/cleis-cql" }
+cleis-storage = { path = "../crates/cleis-storage" }
+cleis-server  = { path = "../crates/cleis-server" }
+
+# Prevent this from being treated as a workspace member.
+[workspace]
+
+# --- Fuzz targets ---
+
+[[bin]]
+name = "fuzz_frame_decode"
+path = "fuzz_targets/fuzz_frame_decode.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_cql_parse"
+path = "fuzz_targets/fuzz_cql_parse.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_wal_parse"
+path = "fuzz_targets/fuzz_wal_parse.rs"
+doc = false
+
+[[bin]]
+name = "fuzz_config_toml"
+path = "fuzz_targets/fuzz_config_toml.rs"
+doc = false

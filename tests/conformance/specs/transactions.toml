@@ -1,0 +1,170 @@
+# Transaction Conformance Tests
+# Tests: TXN_BEGIN (0x0020), TXN_GET (0x0023), TXN_SET (0x0024),
+#        TXN_DELETE (0x0025), TXN_COMMIT (0x0021), TXN_ABORT (0x0022)
+
+[[test]]
+name = "txn_happy_path"
+description = "Full transaction lifecycle: begin, read, write, commit"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:txn:balance"
+value = "100"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "TXN_BEGIN"
+expect_code = "Ok"
+capture = { txn_id = "txn_id" }
+
+[[test.steps]]
+action = "TXN_GET"
+key = "conformance:txn:balance"
+expect_code = "Ok"
+expect_value = "100"
+
+[[test.steps]]
+action = "TXN_SET"
+key = "conformance:txn:balance"
+value = "80"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "TXN_SET"
+key = "conformance:txn:log"
+value = "debit_20"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "TXN_COMMIT"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:txn:balance"
+expect_code = "Ok"
+expect_value = "80"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:txn:log"
+expect_code = "Ok"
+expect_value = "debit_20"
+
+[[test]]
+name = "txn_abort"
+description = "Aborted transaction discards all writes"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:txn:abort_test"
+value = "original"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "TXN_BEGIN"
+expect_code = "Ok"
+capture = { txn_id = "txn_id" }
+
+[[test.steps]]
+action = "TXN_SET"
+key = "conformance:txn:abort_test"
+value = "should_not_persist"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "TXN_ABORT"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:txn:abort_test"
+expect_code = "Ok"
+expect_value = "original"
+
+[[test]]
+name = "txn_snapshot_isolation"
+description = "Transaction reads from its snapshot, not concurrent writes"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:txn:snapshot"
+value = "before"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "TXN_BEGIN"
+expect_code = "Ok"
+capture = { txn_id = "txn_id" }
+
+# Concurrent write outside the transaction
+[[test.steps]]
+action = "SET"
+key = "conformance:txn:snapshot"
+value = "after"
+expect_code = "Ok"
+
+# Transaction should still see "before"
+[[test.steps]]
+action = "TXN_GET"
+key = "conformance:txn:snapshot"
+expect_code = "Ok"
+expect_value = "before"
+
+[[test.steps]]
+action = "TXN_ABORT"
+expect_code = "Ok"
+
+[[test]]
+name = "txn_delete_within_txn"
+description = "TXN_DELETE marks key for deletion, visible after commit"
+transport = "all"
+
+[[test.steps]]
+action = "SET"
+key = "conformance:txn:to_delete"
+value = "delete_me"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "TXN_BEGIN"
+expect_code = "Ok"
+capture = { txn_id = "txn_id" }
+
+[[test.steps]]
+action = "TXN_DELETE"
+key = "conformance:txn:to_delete"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "TXN_COMMIT"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "GET"
+key = "conformance:txn:to_delete"
+expect_code = "NotFound"
+
+[[test]]
+name = "txn_with_timeout"
+description = "Transaction with custom timeout"
+transport = "all"
+
+[[test.steps]]
+action = "TXN_BEGIN"
+timeout_ms = 5000
+expect_code = "Ok"
+capture = { txn_id = "txn_id" }
+
+[[test.steps]]
+action = "TXN_SET"
+key = "conformance:txn:timeout_test"
+value = "alive"
+expect_code = "Ok"
+
+[[test.steps]]
+action = "TXN_COMMIT"
+expect_code = "Ok"

@@ -1,0 +1,59 @@
+{
+  "benchmarks": {
+    "set": {
+      "ops_per_sec": 1991,
+      "avg_us": 502.1,
+      "p50_us": 492.2,
+      "p99_us": 670.9,
+      "p999_us": 947.3,
+      "min_us": 434.8,
+      "max_us": 3864.9,
+      "total_ops": 10000,
+      "errors": 0
+    },
+    "get": {
+      "ops_per_sec": 1990,
+      "avg_us": 502.5,
+      "p50_us": 479.8,
+      "p99_us": 705.1,
+      "p999_us": 1913.5,
+      "min_us": 427.9,
+      "max_us": 29968.5,
+      "total_ops": 10000,
+      "errors": 0
+    },
+    "mixed": {
+      "ops_per_sec": 2016,
+      "avg_us": 495.8,
+      "p50_us": 484.5,
+      "p99_us": 684.8,
+      "p999_us": 843,
+      "min_us": 421.7,
+      "max_us": 2715.3,
+      "total_ops": 10000,
+      "errors": 0
+    },
+    "txn_commit": {
+      "ops_per_sec": 660,
+      "avg_us": 1514.9,
+      "p50_us": 1481.6,
+      "p99_us": 1921.6,
+      "p999_us": 2575.5,
+      "min_us": 1333.1,
+      "max_us": 7145.1,
+      "total_ops": 10000,
+      "errors": 0
+    },
+    "txn_exec": {
+      "ops_per_sec": 1897,
+      "avg_us": 527,
+      "p50_us": 509.4,
+      "p99_us": 747.5,
+      "p999_us": 1094.1,
+      "min_us": 443.7,
+      "max_us": 27447.5,
+      "total_ops": 10000,
+      "errors": 0
+    }
+  }
+}

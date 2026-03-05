@@ -1,0 +1,18 @@
+[package]
+name = "cleis-raft"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+cleis-core = { workspace = true }
+cleis-engine = { workspace = true }
+cleis-proto = { workspace = true }
+serde = { workspace = true }
+rand = { workspace = true }
+tracing = { workspace = true }
+rmp-serde = { workspace = true }
+# openraft = { workspace = true }  # uncomment in Phase 4
+tokio = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
