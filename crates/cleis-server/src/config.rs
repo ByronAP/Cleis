@@ -52,9 +52,15 @@ impl Default for StorageSection {
     }
 }
 
-fn default_true() -> bool { true }
-fn default_data_dir() -> String { "/data/cleis/cold".to_string() }
-fn default_snapshot_interval() -> u64 { 300 }
+fn default_true() -> bool {
+    true
+}
+fn default_data_dir() -> String {
+    "/data/cleis/cold".to_string()
+}
+fn default_snapshot_interval() -> u64 {
+    300
+}
 
 impl Default for ServerConfig {
     fn default() -> Self {
@@ -455,14 +461,20 @@ impl ServerConfig {
         let contents = match std::fs::read_to_string(p) {
             Ok(c) => c,
             Err(e) => {
-                eprintln!("WARNING: could not read config file '{}': {}, using defaults", p, e);
+                eprintln!(
+                    "WARNING: could not read config file '{}': {}, using defaults",
+                    p, e
+                );
                 return ServerConfig::default();
             }
         };
         match toml::from_str(&contents) {
             Ok(config) => config,
             Err(e) => {
-                eprintln!("WARNING: could not parse config file '{}': {}, using defaults", p, e);
+                eprintln!(
+                    "WARNING: could not parse config file '{}': {}, using defaults",
+                    p, e
+                );
                 ServerConfig::default()
             }
         }

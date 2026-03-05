@@ -1,9 +1,11 @@
 # CleisBin Protocol Guide
 
-This document describes the CleisBin binary wire protocol for client SDK developers. Cleis supports two transports:
+This document describes the CleisBin binary wire protocol for client SDK developers. Cleis supports two data transports:
 
 1. **QUIC** (recommended, primary) — Default port `6383`. Built-in TLS, multiplexing, and low-latency.
-2. **gRPC** (fallback) — Default port `6381`. Use when QUIC is unavailable (e.g., corporate firewalls blocking UDP).
+2. **TCP/TLS** (fallback) — Default port `6380`. Use when QUIC is unavailable (e.g., corporate firewalls blocking UDP).
+
+> **Note:** Administrative operations (cluster management, metrics, dashboard) use a separate gRPC API on the admin port (`6382`). See the [Admin gRPC API](#admin-grpc-api) section.
 
 All connections **require TLS**. Cleis does not accept unencrypted traffic.
 
@@ -34,11 +36,11 @@ Each TCP connection supports **multiplexed** request-response pairs via `correla
 
 ---
 
-## Transport: gRPC (Fallback)
+## Admin gRPC API
 
-Cleis exposes a full gRPC API on port `6381` (default). Use this **only when QUIC is unavailable** (e.g., environments that block UDP traffic). Both CleisBin and gRPC route through the same command dispatcher, ensuring identical behavior.
+Cleis exposes an administrative gRPC API on the admin port (`6382` by default) for cluster management, monitoring, and operational tasks. Data operations use CleisBin exclusively via TCP/TLS or QUIC.
 
-See the [gRPC API section](#grpc-api) below for service definitions.
+See the [Admin gRPC details](#admin-grpc-api-1) below.
 
 ---
 
@@ -266,31 +268,9 @@ If a non-AUTH command is sent before authenticating:
 
 ---
 
-## gRPC API
+## Admin gRPC API
 
-Cleis exposes a full gRPC API on port `6381` as a **fallback** for environments where QUIC (UDP) is blocked. Both CleisBin and gRPC route through the same command dispatcher, ensuring identical behavior.
-
-### Service: `cleis.v1.Cleis`
-
-```protobuf
-service Cleis {
-  rpc Get(GetRequest) returns (GetResponse);
-  rpc Set(SetRequest) returns (SetResponse);
-  rpc Delete(DeleteRequest) returns (DeleteResponse);
-  rpc MGet(MGetRequest) returns (MGetResponse);
-  rpc MSet(MSetRequest) returns (MSetResponse);
-
-  rpc TxnBegin(TxnBeginRequest) returns (TxnBeginResponse);
-  rpc TxnGet(TxnGetRequest) returns (TxnGetResponse);
-  rpc TxnSet(TxnSetRequest) returns (TxnSetResponse);
-  rpc TxnDelete(TxnDeleteRequest) returns (TxnDeleteResponse);
-  rpc TxnCommit(TxnCommitRequest) returns (TxnCommitResponse);
-  rpc TxnAbort(TxnAbortRequest) returns (TxnAbortResponse);
-
-  rpc Query(QueryRequest) returns (QueryResponse);
-  rpc Subscribe(SubscribeRequest) returns (stream SubscribeEvent);
-}
-```
+Cleis exposes an administrative gRPC API on the admin port (`6382` by default) for cluster management, monitoring, and operational tasks.
 
 ### Service: `cleis.admin.v1.Admin`
 
@@ -307,7 +287,6 @@ service Admin {
 ```
 
 Full protobuf definitions are in:
-- `proto/cleis.proto` — Client API
 - `proto/admin.proto` — Admin API
 - `proto/cluster.proto` — Internal cluster communication
 

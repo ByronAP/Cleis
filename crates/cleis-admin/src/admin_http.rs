@@ -13,9 +13,15 @@
 //! - `GET /api/clients` — Connected client session list.
 //! - `GET /` — Embedded dashboard SPA.
 
-use crate::dashboard;
 use crate::MetricsRegistry;
-use axum::{Router, extract::{Query, State}, http::StatusCode, response::IntoResponse, routing::{get, post}};
+use crate::dashboard;
+use axum::{
+    Router,
+    extract::{Query, State},
+    http::StatusCode,
+    response::IntoResponse,
+    routing::{get, post},
+};
 use std::sync::Arc;
 
 /// Information about a connected client session.
@@ -27,19 +33,24 @@ pub struct ClientInfo {
     pub commands_processed: u64,
 }
 
+/// Shard info callback: `Vec<(shard_id, primary_node, replica_nodes)>`.
+type ShardInfoFn = Box<dyn Fn() -> Vec<(u32, u64, Vec<u64>)> + Send + Sync>;
+/// Index info callback: `Vec<(name, collection, field, type, cardinality)>`.
+type IndexInfoFn = Box<dyn Fn() -> Vec<(String, String, String, String, u64)> + Send + Sync>;
+
 /// Shared state for admin HTTP handlers.
 pub struct AdminState {
     pub metrics: Arc<MetricsRegistry>,
     /// Callback to get memory stats: (used_bytes, max_bytes, txn_buffer_bytes, active_txns)
     pub memory_stats: Box<dyn Fn() -> (u64, u64, u64, usize) + Send + Sync>,
     /// Callback to get shard info: Vec<(shard_id, primary_node, replica_nodes)>
-    pub shard_info: Box<dyn Fn() -> Vec<(u32, u64, Vec<u64>)> + Send + Sync>,
+    pub shard_info: ShardInfoFn,
     /// Callback to get cluster node info: Vec<(node_id, address, state)>
     pub node_info: Box<dyn Fn() -> Vec<(u64, String, String)> + Send + Sync>,
     /// Callback to get total key count across all shards.
     pub total_keys: Box<dyn Fn() -> u64 + Send + Sync>,
     /// Callback to get secondary index info: Vec<(name, collection, field, type, cardinality)>
-    pub index_info: Box<dyn Fn() -> Vec<(String, String, String, String, u64)> + Send + Sync>,
+    pub index_info: IndexInfoFn,
     /// Callback to get runtime config as JSON (passwords redacted).
     pub config_summary: Box<dyn Fn() -> serde_json::Value + Send + Sync>,
     /// Callback to trigger a persistence snapshot.
@@ -58,7 +69,10 @@ pub fn admin_router(state: Arc<AdminState>) -> Router {
         .route("/health", get(health_handler))
         .route("/metrics", get(metrics_handler))
         .route("/api/stats", get(stats_handler))
-        .route("/api/slowlog", get(slowlog_handler).delete(slowlog_reset_handler))
+        .route(
+            "/api/slowlog",
+            get(slowlog_handler).delete(slowlog_reset_handler),
+        )
         .route("/api/indexes", get(indexes_handler))
         .route("/api/config", get(config_handler))
         .route("/api/snapshot", post(snapshot_handler))
@@ -265,10 +279,7 @@ async fn indexes_handler(
 ) -> impl IntoResponse {
     let all = (state.index_info)();
     let filtered: Vec<_> = match &params.collection {
-        Some(c) if !c.is_empty() => all
-            .iter()
-            .filter(|(_, coll, _, _, _)| coll == c)
-            .collect(),
+        Some(c) if !c.is_empty() => all.iter().filter(|(_, coll, _, _, _)| coll == c).collect(),
         _ => all.iter().collect(),
     };
     let body: Vec<serde_json::Value> = filtered

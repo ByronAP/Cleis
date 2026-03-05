@@ -288,10 +288,7 @@ impl FullTextIndex {
         // Get candidate set from first token, then intersect with remaining
         let mut iter = tokens.iter();
         let first = iter.next().unwrap();
-        let mut result: BTreeSet<Key> = data
-            .get(first)
-            .cloned()
-            .unwrap_or_default();
+        let mut result: BTreeSet<Key> = data.get(first).cloned().unwrap_or_default();
 
         for token in iter {
             if let Some(keys) = data.get(token) {

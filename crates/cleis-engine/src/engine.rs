@@ -247,7 +247,9 @@ impl Engine {
                             Ok(snap) => {
                                 tracing::info!(
                                     "Loaded snapshot for shard {} ({} entries, wal_seq={})",
-                                    i, snap.entries.len(), snap.wal_seq_no
+                                    i,
+                                    snap.entries.len(),
+                                    snap.wal_seq_no
                                 );
                                 wal_seq_start = wal_seq_start.max(snap.wal_seq_no);
                                 // Ingest snapshot entries into shard
@@ -269,7 +271,11 @@ impl Engine {
                                 }
                             }
                             Err(e) => {
-                                tracing::warn!("Failed to deserialize snapshot for shard {}: {}", i, e);
+                                tracing::warn!(
+                                    "Failed to deserialize snapshot for shard {}: {}",
+                                    i,
+                                    e
+                                );
                             }
                         }
                     }
@@ -285,7 +291,8 @@ impl Engine {
                 Ok(entries) => {
                     tracing::info!(
                         "Replaying {} WAL entries from seq {}",
-                        entries.len(), wal_seq_start
+                        entries.len(),
+                        wal_seq_start
                     );
                     for wal_entry in &entries {
                         wal_seq_start = wal_seq_start.max(wal_entry.seq_no);
@@ -295,7 +302,11 @@ impl Engine {
                         }
                         let handle = &handles[shard_idx];
                         match &wal_entry.op {
-                            WalOp::Set { key, value, expires_at } => {
+                            WalOp::Set {
+                                key,
+                                value,
+                                expires_at,
+                            } => {
                                 let val = Arc::new(value.clone());
                                 let version = Arc::new(cleis_mvcc::Version {
                                     commit_ts: wal_entry.ts,
@@ -320,7 +331,10 @@ impl Engine {
                     tracing::info!("WAL replay complete (last seq={})", wal_seq_start);
                 }
                 Err(e) => {
-                    tracing::error!("WAL replay failed: {} — starting with snapshot data only", e);
+                    tracing::error!(
+                        "WAL replay failed: {} — starting with snapshot data only",
+                        e
+                    );
                 }
             }
         }
@@ -328,10 +342,7 @@ impl Engine {
         // --- Periodic snapshot timer ---
         if let Some(ref storage) = config.storage {
             let snap_storage = storage.clone();
-            let snap_handles: Vec<_> = handles
-                .iter()
-                .map(|h| (h.id, h.data.clone()))
-                .collect();
+            let snap_handles: Vec<_> = handles.iter().map(|h| (h.id, h.data.clone())).collect();
             let snap_clock = clock.clone();
             let snap_interval = config.snapshot_interval;
             let shard_count = config.shard_count;
@@ -383,11 +394,19 @@ impl Engine {
                         match snap.to_bytes() {
                             Ok(bytes) => {
                                 if let Err(e) = snap_storage.write_snapshot(*shard_id, &bytes) {
-                                    tracing::warn!("Snapshot write failed for shard {}: {}", shard_id.0, e);
+                                    tracing::warn!(
+                                        "Snapshot write failed for shard {}: {}",
+                                        shard_id.0,
+                                        e
+                                    );
                                 }
                             }
                             Err(e) => {
-                                tracing::warn!("Snapshot serialize failed for shard {}: {}", shard_id.0, e);
+                                tracing::warn!(
+                                    "Snapshot serialize failed for shard {}: {}",
+                                    shard_id.0,
+                                    e
+                                );
                             }
                         }
                     }
@@ -487,7 +506,14 @@ impl Engine {
     ///
     /// Called by the dispatch layer after each successful write. Assigns a
     /// monotonic sequence number and delegates to the storage backend.
-    pub fn append_wal(&self, shard_id: ShardId, key: &Key, value: Option<&cleis_core::Value>, ts: cleis_core::HLCTimestamp, expires_at: Option<cleis_core::HLCTimestamp>) {
+    pub fn append_wal(
+        &self,
+        shard_id: ShardId,
+        key: &Key,
+        value: Option<&cleis_core::Value>,
+        ts: cleis_core::HLCTimestamp,
+        expires_at: Option<cleis_core::HLCTimestamp>,
+    ) {
         if let Some(ref storage) = self.storage {
             let seq = self.wal_seq.fetch_add(1, Ordering::Relaxed);
             let op = match value {
@@ -496,9 +522,7 @@ impl Engine {
                     value: v.clone(),
                     expires_at,
                 },
-                None => WalOp::Delete {
-                    key: key.clone(),
-                },
+                None => WalOp::Delete { key: key.clone() },
             };
             let entry = WalEntry {
                 seq_no: seq,
@@ -515,10 +539,10 @@ impl Engine {
 
     /// Flush WAL to disk (if persistence is enabled).
     pub fn flush_wal(&self) {
-        if let Some(ref storage) = self.storage {
-            if let Err(e) = storage.flush_wal() {
-                tracing::error!("WAL flush failed: {}", e);
-            }
+        if let Some(ref storage) = self.storage
+            && let Err(e) = storage.flush_wal()
+        {
+            tracing::error!("WAL flush failed: {}", e);
         }
     }
 
@@ -570,11 +594,19 @@ impl Engine {
                 match snap.to_bytes() {
                     Ok(bytes) => {
                         if let Err(e) = storage.write_snapshot(handle.id, &bytes) {
-                            tracing::warn!("Snapshot write failed for shard {}: {}", handle.id.0, e);
+                            tracing::warn!(
+                                "Snapshot write failed for shard {}: {}",
+                                handle.id.0,
+                                e
+                            );
                         }
                     }
                     Err(e) => {
-                        tracing::warn!("Snapshot serialize failed for shard {}: {}", handle.id.0, e);
+                        tracing::warn!(
+                            "Snapshot serialize failed for shard {}: {}",
+                            handle.id.0,
+                            e
+                        );
                     }
                 }
             }

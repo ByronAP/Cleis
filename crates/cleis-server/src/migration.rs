@@ -5,13 +5,12 @@
 //! handles draining shard data to a target node and ingesting batches received
 //! from a source node.
 
+use cleis_admin::proto::cluster_v1::{
+    ShardBatch, ShardEntry, cluster_internal_client::ClusterInternalClient,
+};
 use cleis_core::{HLCTimestamp, Key, NodeId, ShardId, Value};
 use cleis_engine::Engine;
 use cleis_mvcc::VersionChain;
-use cleis_proto::cluster_v1::{
-    ShardBatch, ShardEntry,
-    cluster_internal_client::ClusterInternalClient,
-};
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;

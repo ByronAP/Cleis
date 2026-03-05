@@ -50,8 +50,8 @@ impl DiskTier {
     pub fn open(path: &Path) -> Result<Self, String> {
         let db = sled::Config::new()
             .path(path)
-            .cache_capacity(4 * 1024 * 1024)  // 4 MB read cache (keep low for container headroom)
-            .flush_every_ms(Some(1000))        // fsync every second
+            .cache_capacity(4 * 1024 * 1024) // 4 MB read cache (keep low for container headroom)
+            .flush_every_ms(Some(1000)) // fsync every second
             .open()
             .map_err(|e| format!("Failed to open DiskTier at {}: {}", path.display(), e))?;
 
@@ -135,9 +135,7 @@ impl DiskTier {
 
     /// Return approximate disk usage in bytes.
     pub fn estimate_disk_bytes(&self) -> u64 {
-        self.db
-            .size_on_disk()
-            .unwrap_or(0)
+        self.db.size_on_disk().unwrap_or(0)
     }
 
     /// Flush all pending writes to disk.

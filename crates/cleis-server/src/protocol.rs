@@ -46,7 +46,11 @@ pub struct MGetRequest {
 #[derive(Serialize, Deserialize)]
 pub struct MGetValueEntry {
     pub found: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "option_serde_bytes")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "option_serde_bytes"
+    )]
     pub value: Option<Vec<u8>>,
     #[serde(default)]
     pub version_ts: u64,

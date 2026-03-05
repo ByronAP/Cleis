@@ -35,10 +35,9 @@ pub async fn dashboard_handler(uri: axum::http::Uri) -> impl IntoResponse {
         None => {
             // SPA fallback: serve index.html for unknown routes
             match DashboardAssets::get("index.html") {
-                Some(index) => Html(
-                    String::from_utf8_lossy(&index.data).into_owned(),
-                )
-                .into_response(),
+                Some(index) => {
+                    Html(String::from_utf8_lossy(&index.data).into_owned()).into_response()
+                }
                 None => (StatusCode::NOT_FOUND, "Dashboard not found").into_response(),
             }
         }

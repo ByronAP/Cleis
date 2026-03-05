@@ -1,10 +1,10 @@
 use super::*;
-use std::sync::Arc;
 use bytes::Bytes;
+use cleis_cluster::{SwarmController, SwarmTier};
 use cleis_codec::{Frame, FrameFlags, ResponseCode};
 use cleis_core::{HLCTimestamp, Key, Value};
-use cleis_cluster::{SwarmController, SwarmTier};
 use cleis_engine::Engine;
+use std::sync::Arc;
 use tracing::{debug, trace, warn};
 
 /// Notify the LiveQueryRegistry of a write event.
@@ -46,7 +46,12 @@ pub(super) fn dispatch_ping(corr_id: u64) -> Frame {
     }
 }
 
-pub(super) fn dispatch_get(engine: &Engine, corr_id: u64, payload: &[u8], ctx: &DispatchContext) -> Frame {
+pub(super) fn dispatch_get(
+    engine: &Engine,
+    corr_id: u64,
+    payload: &[u8],
+    ctx: &DispatchContext,
+) -> Frame {
     let req: GetRequest = match decode_payload(payload) {
         Ok(r) => r,
         Err(f) => return f,
@@ -65,7 +70,7 @@ pub(super) fn dispatch_get(engine: &Engine, corr_id: u64, payload: &[u8], ctx: &
     match shard.fast_get(&key, read_ts) {
         Ok(Some(value)) => {
             trace!(corr_id, key = %req.key, "dispatch_get found");
-            let raw = value_to_raw_bytes(&*value);
+            let raw = value_to_raw_bytes(&value);
             Frame {
                 correlation_id: corr_id,
                 flags: FrameFlags::empty(),
@@ -76,19 +81,17 @@ pub(super) fn dispatch_get(engine: &Engine, corr_id: u64, payload: &[u8], ctx: &
         }
         Ok(None) => {
             // Diagnostic: if key exists but fast_get returns None, dump chain head
-            if has_key {
-                if let Some(chain_ref) = shard.data.get(&key) {
-                    let head = chain_ref.head();
-                    warn!(
-                        corr_id,
-                        key = %req.key,
-                        head_commit_ts = %head.commit_ts,
-                        read_ts = %read_ts,
-                        has_value = head.value.is_some(),
-                        has_expires = head.expires_at.is_some(),
-                        "BUG: key exists in shard but visible_at returned None"
-                    );
-                }
+            if has_key && let Some(chain_ref) = shard.data.get(&key) {
+                let head = chain_ref.head();
+                warn!(
+                    corr_id,
+                    key = %req.key,
+                    head_commit_ts = %head.commit_ts,
+                    read_ts = %read_ts,
+                    has_value = head.value.is_some(),
+                    has_expires = head.expires_at.is_some(),
+                    "BUG: key exists in shard but visible_at returned None"
+                );
             }
             // Check disk tier for cold data before returning NotFound
             if let Some(ref disk_tier) = ctx.disk_tier {
@@ -124,6 +127,7 @@ pub(super) fn dispatch_get(engine: &Engine, corr_id: u64, payload: &[u8], ctx: &
 ///
 /// The server's configured `sync_tier()` acts as the default when no flag is set.
 /// Clients can always escalate to synchronous by setting the flag.
+#[allow(clippy::too_many_arguments)]
 pub(super) async fn replicate_write(
     swarm: &Option<Arc<SwarmController>>,
     corr_id: u64,
@@ -160,30 +164,55 @@ pub(super) async fn replicate_write(
         tokio::spawn(async move {
             sc.async_write(key, value, ts, ttl_seconds, is_delete).await;
         });
-        trace!(corr_id, elapsed_us = t0.elapsed().as_micros() as u64, "replicate_write async spawned");
+        trace!(
+            corr_id,
+            elapsed_us = t0.elapsed().as_micros() as u64,
+            "replicate_write async spawned"
+        );
         return None;
     }
 
     // Synchronous: await quorum confirmation before returning to client
-    let result = sc.strict_write(key, value, ts, ttl_seconds, is_delete).await;
+    let result = sc
+        .strict_write(key, value, ts, ttl_seconds, is_delete)
+        .await;
     let elapsed = t0.elapsed();
     match result {
         cleis_cluster::SwarmResult::Ok => {
-            debug!(corr_id, elapsed_us = elapsed.as_micros() as u64, "replicate_write quorum ok");
+            debug!(
+                corr_id,
+                elapsed_us = elapsed.as_micros() as u64,
+                "replicate_write quorum ok"
+            );
             None
         }
-        cleis_cluster::SwarmResult::Unavailable { reachable, required } => {
-            warn!(corr_id, reachable, required, elapsed_us = elapsed.as_micros() as u64,
-                "replicate_write quorum not met");
+        cleis_cluster::SwarmResult::Unavailable {
+            reachable,
+            required,
+        } => {
+            warn!(
+                corr_id,
+                reachable,
+                required,
+                elapsed_us = elapsed.as_micros() as u64,
+                "replicate_write quorum not met"
+            );
             Some(make_error_response(
                 corr_id,
                 ResponseCode::ServerBusy,
-                &format!("replication quorum not met: {}/{} peers", reachable, required),
+                &format!(
+                    "replication quorum not met: {}/{} peers",
+                    reachable, required
+                ),
             ))
         }
         cleis_cluster::SwarmResult::Conflict { conflict_ts } => {
-            warn!(corr_id, conflict_ts, elapsed_us = elapsed.as_micros() as u64,
-                "replicate_write conflict");
+            warn!(
+                corr_id,
+                conflict_ts,
+                elapsed_us = elapsed.as_micros() as u64,
+                "replicate_write conflict"
+            );
             Some(make_error_response(
                 corr_id,
                 ResponseCode::TxnConflict,
@@ -248,7 +277,9 @@ pub(super) async fn dispatch_set(
                 return Frame::empty_response(corr_id, ResponseCode::AlreadyExists.code());
             }
             Ok(false) => { /* proceed with the write */ }
-            Err(e) => return make_error_response(corr_id, ResponseCode::InternalError, &e.to_string()),
+            Err(e) => {
+                return make_error_response(corr_id, ResponseCode::InternalError, &e.to_string());
+            }
         }
     }
 
@@ -262,13 +293,24 @@ pub(super) async fn dispatch_set(
                 let ts_now = HLCTimestamp::now(&engine.clock);
                 engine.append_wal(shard_id, &key, Some(&value), ts_now, None);
                 // Write-through to disk tier
-                if let Some(ref dt) = ctx.disk_tier {
-                    if let Err(e) = dt.put(key_str.as_bytes(), &raw_value, 0) {
-                        warn!(corr_id, key = %key_str, error = %e, "disk tier write-through failed");
-                    }
+                if let Some(ref dt) = ctx.disk_tier
+                    && let Err(e) = dt.put(key_str.as_bytes(), &raw_value, 0)
+                {
+                    warn!(corr_id, key = %key_str, error = %e, "disk tier write-through failed");
                 }
                 let ts = HLCTimestamp::now(&engine.clock).as_u64();
-                if let Some(err) = replicate_write(&swarm, corr_id, flags, key_str, Some(raw_value), ts, None, false).await {
+                if let Some(err) = replicate_write(
+                    &swarm,
+                    corr_id,
+                    flags,
+                    key_str,
+                    Some(raw_value),
+                    ts,
+                    None,
+                    false,
+                )
+                .await
+                {
                     return err;
                 }
                 // Notify LiveQuery subscribers
@@ -297,24 +339,39 @@ pub(super) async fn dispatch_set(
                 let ms = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default()
-                    .as_millis() as u64 + s * 1000;
+                    .as_millis() as u64
+                    + s * 1000;
                 HLCTimestamp::from_u64(ms)
             });
             engine.append_wal(shard_id, &key, Some(&value), ts_now, expires_at);
             // Write-through to disk tier
             if let Some(ref dt) = ctx.disk_tier {
-                let expires_at_ms = ttl_seconds.map(|s| {
-                    std::time::SystemTime::now()
-                        .duration_since(std::time::UNIX_EPOCH)
-                        .unwrap_or_default()
-                        .as_millis() as u64 + s * 1000
-                }).unwrap_or(0);
+                let expires_at_ms = ttl_seconds
+                    .map(|s| {
+                        std::time::SystemTime::now()
+                            .duration_since(std::time::UNIX_EPOCH)
+                            .unwrap_or_default()
+                            .as_millis() as u64
+                            + s * 1000
+                    })
+                    .unwrap_or(0);
                 if let Err(e) = dt.put(key_str.as_bytes(), &raw_value, expires_at_ms) {
                     warn!(corr_id, key = %key_str, error = %e, "disk tier write-through failed");
                 }
             }
             let ts = HLCTimestamp::now(&engine.clock).as_u64();
-            if let Some(err) = replicate_write(&swarm, corr_id, flags, key_str, Some(raw_value), ts, ttl_seconds, false).await {
+            if let Some(err) = replicate_write(
+                &swarm,
+                corr_id,
+                flags,
+                key_str,
+                Some(raw_value),
+                ts,
+                ttl_seconds,
+                false,
+            )
+            .await
+            {
                 return err;
             }
             // Notify LiveQuery subscribers
@@ -364,7 +421,9 @@ pub(super) async fn dispatch_delete(
                     let _ = dt.delete(key_str.as_bytes());
                 }
                 let ts = HLCTimestamp::now(&engine.clock).as_u64();
-                if let Some(err) = replicate_write(&swarm, corr_id, flags, key_str, None, ts, None, true).await {
+                if let Some(err) =
+                    replicate_write(&swarm, corr_id, flags, key_str, None, ts, None, true).await
+                {
                     return err;
                 }
                 // Notify LiveQuery subscribers (tombstone)

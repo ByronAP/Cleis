@@ -40,7 +40,10 @@ pub(super) fn dispatch_auth(
 ) -> Frame {
     if !ctx.acl.is_enabled() {
         // Auth is disabled — accept all connections
-        let resp = AuthResponse { ok: true, error: None };
+        let resp = AuthResponse {
+            ok: true,
+            error: None,
+        };
         return Frame::response(corr_id, ResponseCode::Ok.code(), &resp).unwrap();
     }
 
@@ -51,7 +54,10 @@ pub(super) fn dispatch_auth(
 
     if ctx.acl.authenticate(&req.username, &req.password) {
         session.authenticated_user = Some(req.username);
-        let resp = AuthResponse { ok: true, error: None };
+        let resp = AuthResponse {
+            ok: true,
+            error: None,
+        };
         Frame::response(corr_id, ResponseCode::Ok.code(), &resp).unwrap()
     } else {
         let resp = AuthResponse {
@@ -93,7 +99,13 @@ pub(super) fn dispatch_slowlog(corr_id: u64, payload: &[u8], ctx: &DispatchConte
         10
     } else {
         match decode_payload::<SlowLogRequestDto>(payload) {
-            Ok(req) => if req.count == 0 { 10 } else { req.count as usize },
+            Ok(req) => {
+                if req.count == 0 {
+                    10
+                } else {
+                    req.count as usize
+                }
+            }
             Err(_) => 10,
         }
     };

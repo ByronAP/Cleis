@@ -13,4 +13,6 @@ pub mod metrics;
 pub mod proto;
 
 pub use admin_http::{AdminState, ClientInfo, spawn_admin_http};
-pub use metrics::{LatencySnapshot, MetricsRegistry, MetricsSnapshot, OpsRateSnapshot, SlowLogEntry};
+pub use metrics::{
+    LatencySnapshot, MetricsRegistry, MetricsSnapshot, OpsRateSnapshot, SlowLogEntry,
+};

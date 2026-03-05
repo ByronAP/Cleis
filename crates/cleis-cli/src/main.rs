@@ -239,19 +239,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     },
                 )?
             }
-            "DBSIZE" => {
-                Frame::request(id, Command::DbSize.code(), &PingRequest {})?
-            }
+            "DBSIZE" => Frame::request(id, Command::DbSize.code(), &PingRequest {})?,
             "SLOWLOG" => {
                 let count: u32 = parts.get(1).and_then(|s| s.parse().ok()).unwrap_or(10);
                 Frame::request(id, Command::SlowLog.code(), &SlowLogRequest { count })?
             }
-            "CONFIG" => {
-                Frame::request(id, Command::Config.code(), &PingRequest {})?
-            }
-            "FLUSHDB" => {
-                Frame::request(id, Command::FlushDb.code(), &PingRequest {})?
-            }
+            "CONFIG" => Frame::request(id, Command::Config.code(), &PingRequest {})?,
+            "FLUSHDB" => Frame::request(id, Command::FlushDb.code(), &PingRequest {})?,
             _ => {
                 println!(
                     "Unknown command: {}. Type 'help' for available commands.",

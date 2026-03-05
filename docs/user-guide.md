@@ -352,20 +352,22 @@ The default tier is set in config; individual operations can override it.
 
 ---
 
-## Connecting via gRPC
+## Admin gRPC API
 
-Cleis exposes a full gRPC API on port `6381` (default). Use the protobuf definitions in `proto/cleis.proto` to generate client stubs in any language.
+Cleis exposes an administrative gRPC API on port `6382` (default) for cluster management, monitoring, and operational tasks. Data operations (GET, SET, DELETE, queries, transactions) use the CleisBin protocol exclusively.
+
+The admin protobuf definitions are in `proto/admin.proto`:
 
 ```protobuf
-service Cleis {
-  rpc Get(GetRequest) returns (GetResponse);
-  rpc Set(SetRequest) returns (SetResponse);
-  rpc Delete(DeleteRequest) returns (DeleteResponse);
-  rpc Query(QueryRequest) returns (QueryResponse);
-  rpc Subscribe(SubscribeRequest) returns (stream SubscribeEvent);
-  // ... full transaction RPCs
+service Admin {
+  rpc GetNodeInfo(NodeInfoRequest) returns (NodeInfoResponse);
+  rpc GetShardMap(ShardMapRequest) returns (ShardMapResponse);
+  rpc GetSlowLog(SlowLogRequest) returns (SlowLogResponse);
+  // ... cluster management RPCs
 }
 ```
+
+Use tools like `grpcurl` or Postman to interact with the admin API for operational tasks.
 
 ---
 

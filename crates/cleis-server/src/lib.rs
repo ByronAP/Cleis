@@ -126,7 +126,11 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
                 Some(Arc::new(tier))
             }
             Err(e) => {
-                tracing::warn!("Failed to open tiered storage at {}: {}. Proceeding without disk tier.", config.storage.data_dir, e);
+                tracing::warn!(
+                    "Failed to open tiered storage at {}: {}. Proceeding without disk tier.",
+                    config.storage.data_dir,
+                    e
+                );
                 None
             }
         }
@@ -136,15 +140,24 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
     };
 
     // --- WAL + snapshot storage backend ---
-    let wal_storage: Option<Arc<dyn cleis_storage::StorageBackend>> = if config.storage.wal_enabled {
+    let wal_storage: Option<Arc<dyn cleis_storage::StorageBackend>> = if config.storage.wal_enabled
+    {
         let wal_dir = std::path::Path::new(&config.storage.data_dir).join("wal");
-        match cleis_storage::WalBackend::new(&wal_dir, config.cluster.node_id, cleis_storage::wal::DEFAULT_MAX_WAL_FILE_SIZE) {
+        match cleis_storage::WalBackend::new(
+            &wal_dir,
+            config.cluster.node_id,
+            cleis_storage::wal::DEFAULT_MAX_WAL_FILE_SIZE,
+        ) {
             Ok(backend) => {
                 tracing::info!("WAL persistence enabled at {}", wal_dir.display());
                 Some(Arc::new(backend) as Arc<dyn cleis_storage::StorageBackend>)
             }
             Err(e) => {
-                tracing::warn!("Failed to initialize WAL at {}: {}. Running without persistence.", wal_dir.display(), e);
+                tracing::warn!(
+                    "Failed to initialize WAL at {}: {}. Running without persistence.",
+                    wal_dir.display(),
+                    e
+                );
                 None
             }
         }
@@ -179,23 +192,25 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
     // Build the TTL-delete callback that notifies LiveQuery subscribers of expirations
     let on_ttl_delete: Option<cleis_engine::TtlDeleteFn> = {
         let lq = live_query_registry.clone();
-        Some(Arc::new(move |key: &cleis_core::Key, ts: cleis_core::HLCTimestamp| {
-            if lq.is_empty() {
-                return; // Fast path: skip if no active subscriptions
-            }
-            let key_str = key.to_string();
-            let collection = key_str.split(':').next().unwrap_or(&key_str).to_string();
-            let event = live_query::WriteEvent {
-                collection,
-                key: key.clone(),
-                value: None, // TTL expiry is a deletion
-                commit_ts: ts.as_u64(),
-            };
-            let lq = lq.clone();
-            tokio::spawn(async move {
-                lq.notify_write(event).await;
-            });
-        }) as cleis_engine::TtlDeleteFn)
+        Some(
+            Arc::new(move |key: &cleis_core::Key, ts: cleis_core::HLCTimestamp| {
+                if lq.is_empty() {
+                    return; // Fast path: skip if no active subscriptions
+                }
+                let key_str = key.to_string();
+                let collection = key_str.split(':').next().unwrap_or(&key_str).to_string();
+                let event = live_query::WriteEvent {
+                    collection,
+                    key: key.clone(),
+                    value: None, // TTL expiry is a deletion
+                    commit_ts: ts.as_u64(),
+                };
+                let lq = lq.clone();
+                tokio::spawn(async move {
+                    lq.notify_write(event).await;
+                });
+            }) as cleis_engine::TtlDeleteFn,
+        )
     };
 
     let engine = Engine::start(cleis_engine::engine::EngineConfig {
@@ -298,7 +313,10 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
                 let total_nodes = 1 + admin_peers.len() as u64; // local node + peers
                 let local_node_id = node_id_for_admin;
                 Box::new(move || {
-                    engine_shards.shards.iter().enumerate()
+                    engine_shards
+                        .shards
+                        .iter()
+                        .enumerate()
                         .map(|(i, _shard)| {
                             // Round-robin shard distribution across cluster nodes
                             let primary = if total_nodes > 1 {
@@ -307,18 +325,15 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
                                 local_node_id
                             };
                             // In ACID mode, all other nodes are replicas
-                            let replicas: Vec<u64> = (0..total_nodes)
-                                .filter(|&n| n != primary)
-                                .collect();
+                            let replicas: Vec<u64> =
+                                (0..total_nodes).filter(|&n| n != primary).collect();
                             (i as u32, primary, replicas)
                         })
                         .collect()
                 })
             },
             node_info: Box::new(move || {
-                let mut nodes = vec![
-                    (node_id_for_admin, admin_bind.clone(), "Active".to_string()),
-                ];
+                let mut nodes = vec![(node_id_for_admin, admin_bind.clone(), "Active".to_string())];
                 for (i, peer) in admin_peers.iter().enumerate() {
                     nodes.push((
                         (i as u64 + 1).max(node_id_for_admin + 1),
@@ -332,15 +347,19 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
                 engine_keys.shards.iter().map(|h| h.data.len() as u64).sum()
             }),
             index_info: Box::new(move || {
-                engine_idx.index_registry.list_all_indexes()
+                engine_idx
+                    .index_registry
+                    .list_all_indexes()
                     .iter()
-                    .map(|(collection, idx)| (
-                        idx.name().to_string(),
-                        collection.clone(),
-                        idx.field_path().to_string(),
-                        format!("{:?}", idx.index_type()),
-                        idx.estimated_cardinality(),
-                    ))
+                    .map(|(collection, idx)| {
+                        (
+                            idx.name().to_string(),
+                            collection.clone(),
+                            idx.field_path().to_string(),
+                            format!("{:?}", idx.index_type()),
+                            idx.estimated_cardinality(),
+                        )
+                    })
                     .collect()
             }),
             config_summary: Box::new(move || {
@@ -376,12 +395,12 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
             snapshot_trigger: Box::new(move || {
                 engine_snap.snapshot_all();
             }),
-            client_list: Box::new(|| vec![]), // Populated by connection tracker
-            live_query_count: Box::new(move || {
-                live_q.len()
-            }),
+            client_list: Box::new(std::vec::Vec::new), // Populated by connection tracker
+            live_query_count: Box::new(move || live_q.len()),
             disk_tier_stats: Box::new(move || {
-                disk_ref.as_ref().map(|dt| (dt.estimate_key_count(), dt.estimate_disk_bytes()))
+                disk_ref
+                    .as_ref()
+                    .map(|dt| (dt.estimate_key_count(), dt.estimate_disk_bytes()))
             }),
         });
         let admin_port = config.server.admin_port;
@@ -418,14 +437,19 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
         };
 
         let mesh = if config.cluster.swarm_password.is_empty() {
-            warn!("Swarm password is empty — peer authentication DISABLED. Set [cluster] swarm_password in config.");
+            warn!(
+                "Swarm password is empty — peer authentication DISABLED. Set [cluster] swarm_password in config."
+            );
             Arc::new(cleis_cluster::PeerMesh::new(
                 config.cluster.node_id,
                 config.cluster.max_concurrent_syncs,
                 config.cluster.max_inbound_syncs,
             ))
         } else {
-            info!("Swarm authentication enabled (swarm_name='{}')", config.cluster.swarm_name);
+            info!(
+                "Swarm authentication enabled (swarm_name='{}')",
+                config.cluster.swarm_name
+            );
             Arc::new(cleis_cluster::PeerMesh::new_with_auth(
                 config.cluster.node_id,
                 config.cluster.max_concurrent_syncs,
@@ -459,7 +483,10 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
             // Derive peer node_id from port offset.
             // Base port = our sync_port minus our node_id (e.g. 6390-0=6390, 6391-1=6390)
             // Then peer_id = peer_port - base_port (e.g. 6391-6390=1, 6392-6390=2)
-            let base_port = config.cluster.sync_port.saturating_sub(config.cluster.node_id as u16);
+            let base_port = config
+                .cluster
+                .sync_port
+                .saturating_sub(config.cluster.node_id as u16);
             let peer_node_id: u64 = if addr.port() >= base_port {
                 (addr.port() - base_port) as u64
             } else {
@@ -492,73 +519,76 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
             response_timeout: std::time::Duration::from_secs(5),
         };
 
-        let mut sc = cleis_cluster::SwarmController::new(
-            config.cluster.node_id,
-            mesh.clone(),
-            swarm_config,
-        );
+        let mut sc =
+            cleis_cluster::SwarmController::new(config.cluster.node_id, mesh.clone(), swarm_config);
 
         // Register the apply_write callback so replicated writes from peers
         // are actually applied to the local engine AND cold storage.
         {
             let engine_ref = engine.clone();
             let disk_ref = disk_tier.clone();
-            sc.set_apply_write(std::sync::Arc::new(move |key: String,
-                                                          value: Option<Vec<u8>>,
-                                                          commit_ts: u64,
-                                                          ttl_seconds: Option<u64>,
-                                                          is_delete: bool| {
-                let engine = engine_ref.clone();
-                let disk = disk_ref.clone();
-                // Callback is sync Fn but engine writes are async — fire and forget
-                tokio::spawn(async move {
-                    let parsed_key = cleis_core::Key::parse(&key);
-                    if is_delete {
-                        // Delete from engine
-                        if let Err(e) = engine.route(&parsed_key).delete(parsed_key.clone()).await {
-                            tracing::warn!("Replication delete failed for {}: {}", key, e);
-                        }
-                        // Delete from disk tier
-                        if let Some(ref dt) = disk {
-                            if let Err(e) = dt.delete(key.as_bytes()) {
+            sc.set_apply_write(std::sync::Arc::new(
+                move |key: String,
+                      value: Option<Vec<u8>>,
+                      commit_ts: u64,
+                      ttl_seconds: Option<u64>,
+                      is_delete: bool| {
+                    let engine = engine_ref.clone();
+                    let disk = disk_ref.clone();
+                    // Callback is sync Fn but engine writes are async — fire and forget
+                    tokio::spawn(async move {
+                        let parsed_key = cleis_core::Key::parse(&key);
+                        if is_delete {
+                            // Delete from engine
+                            if let Err(e) =
+                                engine.route(&parsed_key).delete(parsed_key.clone()).await
+                            {
+                                tracing::warn!("Replication delete failed for {}: {}", key, e);
+                            }
+                            // Delete from disk tier
+                            if let Some(ref dt) = disk
+                                && let Err(e) = dt.delete(key.as_bytes())
+                            {
                                 tracing::warn!("Replication disk delete failed for {}: {}", key, e);
                             }
-                        }
-                    } else if let Some(raw) = value {
-                        let ttl = ttl_seconds.map(cleis_core::TtlPolicy::with_ttl_seconds);
-                        let ts = cleis_core::HLCTimestamp::from_u64(commit_ts);
-                        let val = std::sync::Arc::new(
-                            cleis_core::Value::Bytes(bytes::Bytes::from(raw.clone())),
-                        );
-                        // Write to engine at the specific commit timestamp
-                        if let Err(e) = engine
-                            .route(&parsed_key)
-                            .set_at(parsed_key.clone(), val, ts, ttl)
-                            .await
-                        {
-                            tracing::warn!("Replication set_at failed for {}: {}", key, e);
-                        }
-                        // Write-through to disk tier
-                        if let Some(ref dt) = disk {
-                            let expires_at_ms = ttl_seconds
-                                .map(|s| {
-                                    std::time::SystemTime::now()
-                                        .duration_since(std::time::UNIX_EPOCH)
-                                        .unwrap_or_default()
-                                        .as_millis() as u64
-                                        + s * 1000
-                                })
-                                .unwrap_or(0);
-                            if let Err(e) = dt.put(key.as_bytes(), &raw, expires_at_ms) {
-                                tracing::warn!(
-                                    "Replication disk put failed for {}: {}",
-                                    key, e
-                                );
+                        } else if let Some(raw) = value {
+                            let ttl = ttl_seconds.map(cleis_core::TtlPolicy::with_ttl_seconds);
+                            let ts = cleis_core::HLCTimestamp::from_u64(commit_ts);
+                            let val = std::sync::Arc::new(cleis_core::Value::Bytes(
+                                bytes::Bytes::from(raw.clone()),
+                            ));
+                            // Write to engine at the specific commit timestamp
+                            if let Err(e) = engine
+                                .route(&parsed_key)
+                                .set_at(parsed_key.clone(), val, ts, ttl)
+                                .await
+                            {
+                                tracing::warn!("Replication set_at failed for {}: {}", key, e);
+                            }
+                            // Write-through to disk tier
+                            if let Some(ref dt) = disk {
+                                let expires_at_ms = ttl_seconds
+                                    .map(|s| {
+                                        std::time::SystemTime::now()
+                                            .duration_since(std::time::UNIX_EPOCH)
+                                            .unwrap_or_default()
+                                            .as_millis()
+                                            as u64
+                                            + s * 1000
+                                    })
+                                    .unwrap_or(0);
+                                if let Err(e) = dt.put(key.as_bytes(), &raw, expires_at_ms) {
+                                    tracing::warn!(
+                                        "Replication disk put failed for {}: {}",
+                                        key,
+                                        e
+                                    );
+                                }
                             }
                         }
-                    }
-                });
-            }));
+                    });
+                },
+            ));
         }
 
         swarm_controller = Some(Arc::new(sc));
@@ -626,14 +656,22 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
                                                 )
                                                 .await
                                             {
-                                                warn!("Failed to send auth response to {}: {}", peer_addr, e);
+                                                warn!(
+                                                    "Failed to send auth response to {}: {}",
+                                                    peer_addr, e
+                                                );
                                                 return;
                                             }
-                                            info!("Peer {} authenticated to swarm '{}'", peer_addr, swarm_name);
+                                            info!(
+                                                "Peer {} authenticated to swarm '{}'",
+                                                peer_addr, swarm_name
+                                            );
                                         } else {
                                             warn!(
                                                 "Peer {} failed swarm auth (name='{}', expected='{}')",
-                                                peer_addr, swarm_name, mesh.swarm_name()
+                                                peer_addr,
+                                                swarm_name,
+                                                mesh.swarm_name()
                                             );
                                             let resp = cleis_cluster::SyncMessage::AuthResponse {
                                                 success: false,
@@ -655,50 +693,37 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
                                         return;
                                     }
                                     Err(e) => {
-                                        warn!("Peer {} auth read error: {} — dropping", peer_addr, e);
+                                        warn!(
+                                            "Peer {} auth read error: {} — dropping",
+                                            peer_addr, e
+                                        );
                                         return;
                                     }
                                 }
                             }
 
                             // Handle sync messages on this connection
-                            loop {
-                                match cleis_cluster::sync_transport::read_frame(&mut stream).await {
-                                    Ok(msg) => {
-                                        // Derive sender node_id from the message when possible
-                                        let from_node = match &msg {
-                                            cleis_cluster::SyncMessage::SyncWrite {
-                                                origin,
-                                                ..
-                                            } => *origin,
-                                            cleis_cluster::SyncMessage::SyncAck {
-                                                origin, ..
-                                            } => *origin,
-                                            cleis_cluster::SyncMessage::LockRequest {
-                                                holder,
-                                                ..
-                                            } => *holder,
-                                            _ => 0,
-                                        };
-                                        if let Some(resp) =
-                                            sc.on_remote_message(from_node, msg).await
-                                        {
-                                            if let Err(e) =
-                                                cleis_cluster::sync_transport::send_response(
-                                                    &mut stream,
-                                                    &resp,
-                                                )
-                                                .await
-                                            {
-                                                warn!(
-                                                    "Failed to send sync response to {}: {}",
-                                                    peer_addr, e
-                                                );
-                                                break;
-                                            }
-                                        }
+                            while let Ok(msg) =
+                                cleis_cluster::sync_transport::read_frame(&mut stream).await
+                            {
+                                // Derive sender node_id from the message when possible
+                                let from_node = match &msg {
+                                    cleis_cluster::SyncMessage::SyncWrite { origin, .. } => *origin,
+                                    cleis_cluster::SyncMessage::SyncAck { origin, .. } => *origin,
+                                    cleis_cluster::SyncMessage::LockRequest { holder, .. } => {
+                                        *holder
                                     }
-                                    Err(_) => break, // Connection closed or error
+                                    _ => 0,
+                                };
+                                if let Some(resp) = sc.on_remote_message(from_node, msg).await
+                                    && let Err(e) = cleis_cluster::sync_transport::send_response(
+                                        &mut stream,
+                                        &resp,
+                                    )
+                                    .await
+                                {
+                                    warn!("Failed to send sync response to {}: {}", peer_addr, e);
+                                    break;
                                 }
                             }
                         });
@@ -738,39 +763,45 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
         grpc_admin::AdminGrpcService::new(engine.clone(), metrics.clone()),
     );
     // --- Raft loop + migration (if Raft mode) ---
-    let (raft_arc, migration_arc): (Option<Arc<raft_loop::RaftLoop>>, Option<Arc<migration::MigrationController>>) =
-        if config.cluster.mode == ClusterMode::Raft {
-            use std::collections::HashMap;
-            // Build peer address map from config
-            let mut peer_addrs = HashMap::new();
-            for (idx, peer_str) in config.cluster.peer_nodes.iter().enumerate() {
-                let peer_id = cleis_core::NodeId((idx + 1) as u64);
-                peer_addrs.insert(peer_id, peer_str.clone());
-            }
-            let raft_cfg = raft_loop::RaftConfig {
-                election_timeout_ms: config.cluster.raft_election_timeout_ms,
-                heartbeat_ms: config.cluster.raft_heartbeat_ms,
-            };
-            let mc = Arc::new(migration::MigrationController::new(engine.clone()));
-            let mut rl = raft_loop::RaftLoop::new(
-                cleis_core::NodeId(config.cluster.node_id),
-                engine.shard_map.load().shard_count(),
-                engine.shard_map.clone(),
-                peer_addrs,
-                raft_cfg,
-            );
-            rl.set_migration(mc.clone());
-            let rl = Arc::new(rl);
-            rl.start();
-            info!("Raft consensus loop started (node_id={})", config.cluster.node_id);
-            (Some(rl), Some(mc))
-        } else {
-            (None, None)
+    let (raft_arc, migration_arc): (
+        Option<Arc<raft_loop::RaftLoop>>,
+        Option<Arc<migration::MigrationController>>,
+    ) = if config.cluster.mode == ClusterMode::Raft {
+        use std::collections::HashMap;
+        // Build peer address map from config
+        let mut peer_addrs = HashMap::new();
+        for (idx, peer_str) in config.cluster.peer_nodes.iter().enumerate() {
+            let peer_id = cleis_core::NodeId((idx + 1) as u64);
+            peer_addrs.insert(peer_id, peer_str.clone());
+        }
+        let raft_cfg = raft_loop::RaftConfig {
+            election_timeout_ms: config.cluster.raft_election_timeout_ms,
+            heartbeat_ms: config.cluster.raft_heartbeat_ms,
         };
+        let mc = Arc::new(migration::MigrationController::new(engine.clone()));
+        let mut rl = raft_loop::RaftLoop::new(
+            cleis_core::NodeId(config.cluster.node_id),
+            engine.shard_map.load().shard_count(),
+            engine.shard_map.clone(),
+            peer_addrs,
+            raft_cfg,
+        );
+        rl.set_migration(mc.clone());
+        let rl = Arc::new(rl);
+        rl.start();
+        info!(
+            "Raft consensus loop started (node_id={})",
+            config.cluster.node_id
+        );
+        (Some(rl), Some(mc))
+    } else {
+        (None, None)
+    };
 
-    let cluster_svc = cleis_admin::proto::cluster_v1::cluster_internal_server::ClusterInternalServer::new(
-        grpc_cluster::ClusterGrpcService::new(raft_arc, migration_arc),
-    );
+    let cluster_svc =
+        cleis_admin::proto::cluster_v1::cluster_internal_server::ClusterInternalServer::new(
+            grpc_cluster::ClusterGrpcService::new(raft_arc, migration_arc),
+        );
 
     let grpc_server = tonic::transport::Server::builder()
         .add_service(admin_svc)
@@ -793,7 +824,9 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
         tls_config: Some(quic_tls),
     };
     tokio::spawn(async move {
-        if let Err(e) = quic::start_quic_listener(quic_config, quic_engine, quic_swarm, quic_dctx).await {
+        if let Err(e) =
+            quic::start_quic_listener(quic_config, quic_engine, quic_swarm, quic_dctx).await
+        {
             error!("QUIC server error: {}", e);
         }
     });
@@ -984,9 +1017,7 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
                         cleis_core::Value::Bytes(b) => b.to_vec(),
                         other => rmp_serde::to_vec(other).unwrap_or_default(),
                     };
-                    let expires_at_ms = head.expires_at
-                        .map(|ts| ts.wall_ms())
-                        .unwrap_or(0);
+                    let expires_at_ms = head.expires_at.map(|ts| ts.wall_ms()).unwrap_or(0);
                     if let Err(e) = dt.put(&key_bytes, &value_bytes, expires_at_ms) {
                         tracing::warn!(key = %key, error = %e, "shutdown flush failed");
                     } else {
@@ -999,7 +1030,10 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
         if let Err(e) = dt.flush() {
             tracing::warn!(error = %e, "sled flush on shutdown failed");
         }
-        tracing::info!("Shutdown flush complete: {} keys written to cold storage", flushed);
+        tracing::info!(
+            "Shutdown flush complete: {} keys written to cold storage",
+            flushed
+        );
     }
 
     Ok(())
@@ -1010,6 +1044,7 @@ pub async fn run(config: ServerConfig) -> Result<(), Box<dyn std::error::Error>>
 /// Reads frames from the stream, dispatches each to the engine,
 /// and sends back the response. Auto-aborts any active transaction
 /// when the connection closes.
+#[allow(clippy::too_many_arguments)]
 async fn handle_connection<S>(
     stream: S,
     peer_addr: SocketAddr,
@@ -1150,7 +1185,8 @@ where
 
             let was_in_txn = session.active_txn.is_some();
             let response =
-                dispatch::dispatch(&engine, frame, &mut session, swarm.clone(), &dispatch_ctx).await;
+                dispatch::dispatch(&engine, frame, &mut session, swarm.clone(), &dispatch_ctx)
+                    .await;
             let is_in_txn = session.active_txn.is_some();
 
             if was_in_txn && !is_in_txn {

@@ -6,8 +6,8 @@
 //! subscription's predicate against the written key/value and pushes matching
 //! results to the client's stream.
 
-use cleis_cql::{Expr, SelectStmt};
 use cleis_core::{Key, Value};
+use cleis_cql::{Expr, SelectStmt};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
@@ -135,10 +135,8 @@ impl LiveQueryRegistry {
                 true // No filter = match everything
             };
 
-            if predicate_matches {
-                if sender.try_send(event.clone()).is_err() {
-                    to_remove.push(id);
-                }
+            if predicate_matches && sender.try_send(event.clone()).is_err() {
+                to_remove.push(id);
             }
         }
 

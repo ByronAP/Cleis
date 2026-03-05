@@ -16,7 +16,7 @@ fn arb_ts() -> impl Strategy<Value = HLCTimestamp> {
 /// Generate a random version value (Some(Int) or None for tombstone).
 fn arb_version_value() -> impl Strategy<Value = Option<Arc<Value>>> {
     prop_oneof![
-        Just(None),                                     // tombstone
+        Just(None), // tombstone
         any::<i64>().prop_map(|i| Some(Arc::new(Value::Int(i)))),
     ]
 }

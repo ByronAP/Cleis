@@ -53,7 +53,9 @@ async fn main() {
         .install_default()
         .expect("ring crypto provider");
 
-    let stream = TcpStream::connect("127.0.0.1:6380").await.expect("TCP connect");
+    let stream = TcpStream::connect("127.0.0.1:6380")
+        .await
+        .expect("TCP connect");
     stream.set_nodelay(true).ok();
 
     let config = rustls::ClientConfig::builder()
@@ -62,7 +64,10 @@ async fn main() {
         .with_no_client_auth();
     let connector = tokio_rustls::TlsConnector::from(Arc::new(config));
     let domain = rustls_pki_types::ServerName::try_from("localhost").unwrap();
-    let tls = connector.connect(domain, stream).await.expect("TLS handshake");
+    let tls = connector
+        .connect(domain, stream)
+        .await
+        .expect("TLS handshake");
     let (mut reader, mut writer) = tokio::io::split(tls);
 
     println!("✓ Connected to Cleis via TLS");
@@ -70,24 +75,78 @@ async fn main() {
 
     // === SET JSON records ===
     let records: Vec<(&str, &str)> = vec![
-        ("users:1",    r#"{"name":"Alice","age":30,"email":"alice@example.com","city":"New York","role":"admin"}"#),
-        ("users:2",    r#"{"name":"Bob","age":25,"email":"bob@example.com","city":"London","role":"user"}"#),
-        ("users:3",    r#"{"name":"Charlie","age":35,"email":"charlie@example.com","city":"Tokyo","role":"user"}"#),
-        ("users:4",    r#"{"name":"Diana","age":28,"email":"diana@example.com","city":"Paris","role":"moderator"}"#),
-        ("users:5",    r#"{"name":"Eve","age":22,"email":"eve@example.com","city":"Berlin","role":"user"}"#),
-        ("users:6",    r#"{"name":"Frank","age":45,"email":"frank@example.com","city":"Sydney","role":"admin"}"#),
-        ("users:7",    r#"{"name":"Grace","age":31,"email":"grace@example.com","city":"Toronto","role":"user"}"#),
-        ("users:8",    r#"{"name":"Henry","age":29,"email":"henry@example.com","city":"New York","role":"user"}"#),
-        ("products:1", r#"{"name":"Widget","price":9.99,"category":"tools","stock":100,"brand":"Acme"}"#),
-        ("products:2", r#"{"name":"Gadget","price":24.99,"category":"electronics","stock":50,"brand":"TechCo"}"#),
-        ("products:3", r#"{"name":"Doohickey","price":14.99,"category":"tools","stock":200,"brand":"Acme"}"#),
-        ("products:4", r#"{"name":"Thingamajig","price":49.99,"category":"electronics","stock":25,"brand":"Innovate"}"#),
-        ("products:5", r#"{"name":"Whatchamacallit","price":7.99,"category":"misc","stock":500,"brand":"Generic"}"#),
-        ("orders:1",   r#"{"user_id":1,"product_id":1,"quantity":2,"total":19.98,"status":"shipped"}"#),
-        ("orders:2",   r#"{"user_id":2,"product_id":2,"quantity":1,"total":24.99,"status":"pending"}"#),
-        ("orders:3",   r#"{"user_id":1,"product_id":3,"quantity":5,"total":74.95,"status":"delivered"}"#),
-        ("orders:4",   r#"{"user_id":3,"product_id":4,"quantity":1,"total":49.99,"status":"shipped"}"#),
-        ("orders:5",   r#"{"user_id":5,"product_id":1,"quantity":10,"total":99.90,"status":"pending"}"#),
+        (
+            "users:1",
+            r#"{"name":"Alice","age":30,"email":"alice@example.com","city":"New York","role":"admin"}"#,
+        ),
+        (
+            "users:2",
+            r#"{"name":"Bob","age":25,"email":"bob@example.com","city":"London","role":"user"}"#,
+        ),
+        (
+            "users:3",
+            r#"{"name":"Charlie","age":35,"email":"charlie@example.com","city":"Tokyo","role":"user"}"#,
+        ),
+        (
+            "users:4",
+            r#"{"name":"Diana","age":28,"email":"diana@example.com","city":"Paris","role":"moderator"}"#,
+        ),
+        (
+            "users:5",
+            r#"{"name":"Eve","age":22,"email":"eve@example.com","city":"Berlin","role":"user"}"#,
+        ),
+        (
+            "users:6",
+            r#"{"name":"Frank","age":45,"email":"frank@example.com","city":"Sydney","role":"admin"}"#,
+        ),
+        (
+            "users:7",
+            r#"{"name":"Grace","age":31,"email":"grace@example.com","city":"Toronto","role":"user"}"#,
+        ),
+        (
+            "users:8",
+            r#"{"name":"Henry","age":29,"email":"henry@example.com","city":"New York","role":"user"}"#,
+        ),
+        (
+            "products:1",
+            r#"{"name":"Widget","price":9.99,"category":"tools","stock":100,"brand":"Acme"}"#,
+        ),
+        (
+            "products:2",
+            r#"{"name":"Gadget","price":24.99,"category":"electronics","stock":50,"brand":"TechCo"}"#,
+        ),
+        (
+            "products:3",
+            r#"{"name":"Doohickey","price":14.99,"category":"tools","stock":200,"brand":"Acme"}"#,
+        ),
+        (
+            "products:4",
+            r#"{"name":"Thingamajig","price":49.99,"category":"electronics","stock":25,"brand":"Innovate"}"#,
+        ),
+        (
+            "products:5",
+            r#"{"name":"Whatchamacallit","price":7.99,"category":"misc","stock":500,"brand":"Generic"}"#,
+        ),
+        (
+            "orders:1",
+            r#"{"user_id":1,"product_id":1,"quantity":2,"total":19.98,"status":"shipped"}"#,
+        ),
+        (
+            "orders:2",
+            r#"{"user_id":2,"product_id":2,"quantity":1,"total":24.99,"status":"pending"}"#,
+        ),
+        (
+            "orders:3",
+            r#"{"user_id":1,"product_id":3,"quantity":5,"total":74.95,"status":"delivered"}"#,
+        ),
+        (
+            "orders:4",
+            r#"{"user_id":3,"product_id":4,"quantity":1,"total":49.99,"status":"shipped"}"#,
+        ),
+        (
+            "orders:5",
+            r#"{"user_id":5,"product_id":1,"quantity":10,"total":99.90,"status":"pending"}"#,
+        ),
     ];
 
     println!("\n--- Setting {} JSON records ---", records.len());
@@ -95,7 +154,8 @@ async fn main() {
         let payload = rmp_serde::to_vec_named(&SetReq {
             key: key.to_string(),
             value: json.as_bytes().to_vec(),
-        }).unwrap();
+        })
+        .unwrap();
         let mut buf = Vec::new();
         encode_frame(&mut buf, CMD_SET, id, &payload);
         writer.write_all(&buf).await.unwrap();
@@ -120,7 +180,10 @@ async fn main() {
 
     println!("\n--- Creating {} indexes ---", indexes.len());
     for cql in &indexes {
-        let payload = rmp_serde::to_vec_named(&QueryReq { cql: cql.to_string() }).unwrap();
+        let payload = rmp_serde::to_vec_named(&QueryReq {
+            cql: cql.to_string(),
+        })
+        .unwrap();
         let mut buf = Vec::new();
         encode_frame(&mut buf, CMD_QUERY, id, &payload);
         writer.write_all(&buf).await.unwrap();
@@ -139,22 +202,34 @@ struct InsecureVerifier;
 
 impl rustls::client::danger::ServerCertVerifier for InsecureVerifier {
     fn verify_server_cert(
-        &self, _: &rustls_pki_types::CertificateDer<'_>, _: &[rustls_pki_types::CertificateDer<'_>],
-        _: &rustls_pki_types::ServerName<'_>, _: &[u8], _: rustls_pki_types::UnixTime,
+        &self,
+        _: &rustls_pki_types::CertificateDer<'_>,
+        _: &[rustls_pki_types::CertificateDer<'_>],
+        _: &rustls_pki_types::ServerName<'_>,
+        _: &[u8],
+        _: rustls_pki_types::UnixTime,
     ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
         Ok(rustls::client::danger::ServerCertVerified::assertion())
     }
-    fn verify_tls12_signature(&self, _: &[u8], _: &rustls_pki_types::CertificateDer<'_>,
+    fn verify_tls12_signature(
+        &self,
+        _: &[u8],
+        _: &rustls_pki_types::CertificateDer<'_>,
         _: &rustls::DigitallySignedStruct,
     ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
         Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
     }
-    fn verify_tls13_signature(&self, _: &[u8], _: &rustls_pki_types::CertificateDer<'_>,
+    fn verify_tls13_signature(
+        &self,
+        _: &[u8],
+        _: &rustls_pki_types::CertificateDer<'_>,
         _: &rustls::DigitallySignedStruct,
     ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
         Ok(rustls::client::danger::HandshakeSignatureValid::assertion())
     }
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
-        rustls::crypto::ring::default_provider().signature_verification_algorithms.supported_schemes()
+        rustls::crypto::ring::default_provider()
+            .signature_verification_algorithms
+            .supported_schemes()
     }
 }

@@ -18,8 +18,7 @@ Network listener settings.
 |---|---|---|---|
 | `bind_address` | string | `"0.0.0.0"` | IP address to bind all listeners |
 | `port` | u16 | `6380` | CleisBin TCP port |
-| `grpc_port` | u16 | `6381` | gRPC API port |
-| `admin_port` | u16 | `6382` | Admin HTTP port (Prometheus, dashboard) |
+| `admin_port` | u16 | `6382` | Admin HTTP/gRPC port (Prometheus, dashboard, management) |
 | `max_connections` | usize | `10000` | Maximum concurrent TCP connections |
 | `max_inflight_per_conn` | u32 | `256` | Max pipelined requests per connection |
 | `idle_timeout` | duration | `"300s"` | Close idle connections after this |
@@ -28,7 +27,6 @@ Network listener settings.
 [server]
 bind_address = "0.0.0.0"
 port = 6380
-grpc_port = 6381
 admin_port = 6382
 max_connections = 10000
 ```
@@ -283,7 +281,6 @@ prometheus_enabled = true
 [server]
 bind_address = "0.0.0.0"
 port = 6380
-grpc_port = 6381
 admin_port = 6382
 max_connections = 10000
 

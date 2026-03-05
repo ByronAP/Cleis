@@ -7,8 +7,8 @@
 
 use dashmap::DashMap;
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
 /// Maximum number of slow log entries retained in the ring buffer.
@@ -539,16 +539,24 @@ impl MetricsRegistry {
         out.push_str(&format!("cleis_bytes_sent_total {}\n", snap.bytes_sent));
 
         // -- Latency percentiles --
-        out.push_str("# HELP cleis_latency_p50_us 50th percentile request latency in microseconds.\n");
+        out.push_str(
+            "# HELP cleis_latency_p50_us 50th percentile request latency in microseconds.\n",
+        );
         out.push_str("# TYPE cleis_latency_p50_us gauge\n");
         out.push_str(&format!("cleis_latency_p50_us {}\n", latency.p50_us));
-        out.push_str("# HELP cleis_latency_p95_us 95th percentile request latency in microseconds.\n");
+        out.push_str(
+            "# HELP cleis_latency_p95_us 95th percentile request latency in microseconds.\n",
+        );
         out.push_str("# TYPE cleis_latency_p95_us gauge\n");
         out.push_str(&format!("cleis_latency_p95_us {}\n", latency.p95_us));
-        out.push_str("# HELP cleis_latency_p99_us 99th percentile request latency in microseconds.\n");
+        out.push_str(
+            "# HELP cleis_latency_p99_us 99th percentile request latency in microseconds.\n",
+        );
         out.push_str("# TYPE cleis_latency_p99_us gauge\n");
         out.push_str(&format!("cleis_latency_p99_us {}\n", latency.p99_us));
-        out.push_str("# HELP cleis_latency_max_us Maximum observed request latency in microseconds.\n");
+        out.push_str(
+            "# HELP cleis_latency_max_us Maximum observed request latency in microseconds.\n",
+        );
         out.push_str("# TYPE cleis_latency_max_us gauge\n");
         out.push_str(&format!("cleis_latency_max_us {}\n", latency.max_us));
 
@@ -566,15 +574,24 @@ impl MetricsRegistry {
         out.push_str(&format!("cleis_disk_writes_total {}\n", snap.disk_writes));
         out.push_str("# HELP cleis_disk_evictions_total Total disk tier evictions.\n");
         out.push_str("# TYPE cleis_disk_evictions_total counter\n");
-        out.push_str(&format!("cleis_disk_evictions_total {}\n", snap.disk_evictions));
+        out.push_str(&format!(
+            "cleis_disk_evictions_total {}\n",
+            snap.disk_evictions
+        ));
 
         // -- Subscriptions --
         out.push_str("# HELP cleis_active_subscriptions Active live query subscriptions.\n");
         out.push_str("# TYPE cleis_active_subscriptions gauge\n");
-        out.push_str(&format!("cleis_active_subscriptions {}\n", snap.active_subscriptions));
+        out.push_str(&format!(
+            "cleis_active_subscriptions {}\n",
+            snap.active_subscriptions
+        ));
         out.push_str("# HELP cleis_subscription_events_total Total subscription events pushed.\n");
         out.push_str("# TYPE cleis_subscription_events_total counter\n");
-        out.push_str(&format!("cleis_subscription_events_total {}\n", snap.subscription_events));
+        out.push_str(&format!(
+            "cleis_subscription_events_total {}\n",
+            snap.subscription_events
+        ));
 
         // -- Uptime --
         out.push_str("# HELP cleis_uptime_seconds Server uptime.\n");

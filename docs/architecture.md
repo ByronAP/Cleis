@@ -27,9 +27,8 @@ cleis/
 │   ├── cleis-admin/              # Layer 4: admin gRPC, Prometheus /metrics, OTEL exporter
 │   └── cleis-cli/                # Layer 5: REPL (rustyline), scripting, cluster mgmt
 ├── proto/
-│   ├── cleis.proto               # main gRPC service (Get, Set, Query, Txn, Subscribe)
-│   ├── cluster.proto             # Raft + gossip RPCs
-│   └── admin.proto               # admin RPCs (node info, shard map, slow log)
+│   ├── admin.proto               # admin gRPC RPCs (node info, shard map, slow log)
+│   └── cluster.proto             # internal cluster Raft + gossip RPCs
 ├── dashboard/                    # Svelte + Vite web admin UI
 ├── tests/
 │   ├── integration/              # cross-crate integration tests
@@ -1150,7 +1149,7 @@ All three transport protocols route through the same `dispatch::dispatch()` func
 
 ### QUIC Transport
 
-Cleis also accepts connections via QUIC (port `grpc_port + 2`, default `6383`). The QUIC listener uses the same CleisBin frame format as TCP — each QUIC bidirectional stream carries one request-response pair.
+Cleis also accepts connections via QUIC (default port `6383`). The QUIC listener uses the same CleisBin frame format as TCP — each QUIC bidirectional stream carries one request-response pair.
 
 ```rust
 // cleis-server/src/quic.rs
@@ -1809,8 +1808,7 @@ pub enum EvictionPolicy {
 [server]
 bind_address = "0.0.0.0"
 port = 6380                        # CleisBin TCP port
-grpc_port = 6381                   # gRPC port
-admin_port = 6382                  # Admin HTTP port (Prometheus, dashboard)
+admin_port = 6382                  # Admin HTTP/gRPC port (Prometheus, dashboard)
 max_connections = 10000
 max_inflight_per_conn = 256        # max pipelined requests per connection
 idle_timeout = "300s"              # close idle connections after this
@@ -1882,7 +1880,11 @@ prometheus_enabled = true          # exposed on admin_port at /metrics
 
 ## gRPC Service Definitions
 
-### `proto/cleis.proto`
+### Data-Path gRPC (Deprecated)
+
+> **Note:** Data-path gRPC has been removed. All client data operations use the CleisBin protocol exclusively. The service definition below is retained for historical reference.
+
+### `proto/cleis.proto` (Removed)
 
 ```protobuf
 syntax = "proto3";
@@ -2143,9 +2145,9 @@ cleis_evictions_total                                  counter
 2. Svelte dashboard (embedded via `rust-embed`)
 3. TLS everywhere (CleisBin, gRPC, admin HTTP) via `rustls`
 4. `RocksDbBackend` implementation behind `--features rocksdb`
-5. `cleis-proto`: compile `cleis.proto` for SDK gRPC access
+5. `cleis-proto`: compile admin protobuf definitions
 6. Kubernetes operator + Helm chart
-7. SDK clients (Rust, Go, Python) using gRPC
+7. SDK clients (Rust, Go, Python, TypeScript, C#, Java) using CleisBin
 8. Comprehensive integration test harness (Docker Compose multi-node)
 9. `cargo-fuzz` targets for CleisBin decoder and CQL parser
 

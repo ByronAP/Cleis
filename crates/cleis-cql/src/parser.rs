@@ -340,7 +340,11 @@ fn parse_field_path(tokens: &[SpannedToken], pos: &mut usize) -> Result<FieldPat
             let idx = expect_int(tokens, pos)?;
             if idx < 0 {
                 return Err(CqlError::SyntaxError {
-                    pos: if *pos > 0 { tokens[*pos - 1].span.start } else { 0 },
+                    pos: if *pos > 0 {
+                        tokens[*pos - 1].span.start
+                    } else {
+                        0
+                    },
                     message: format!("negative array index {} is not supported", idx),
                 });
             }

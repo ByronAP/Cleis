@@ -463,12 +463,7 @@ impl RaftNode {
         } else {
             0
         };
-        let entries: Vec<LogEntry> = self
-            .log
-            .iter()
-            .skip(next as usize - 1)
-            .cloned()
-            .collect();
+        let entries: Vec<LogEntry> = self.log.iter().skip(next as usize - 1).cloned().collect();
         (prev_index, prev_term, entries)
     }
 
@@ -573,11 +568,16 @@ mod tests {
     fn test_append_entries_success() {
         let mut node = RaftNode::new(NodeId(1), 3);
         let entries = vec![
-            LogEntry { term: 1, entry: make_entry(1) },
-            LogEntry { term: 1, entry: make_entry(1) },
+            LogEntry {
+                term: 1,
+                entry: make_entry(1),
+            },
+            LogEntry {
+                term: 1,
+                entry: make_entry(1),
+            },
         ];
-        let result =
-            node.handle_append_entries(1, NodeId(2), 0, 0, entries, 0);
+        let result = node.handle_append_entries(1, NodeId(2), 0, 0, entries, 0);
         assert!(result.success);
         assert_eq!(node.log.len(), 2);
         assert_eq!(node.role, RaftRole::Follower);
@@ -587,8 +587,7 @@ mod tests {
     fn test_append_entries_stale_term() {
         let mut node = RaftNode::new(NodeId(1), 3);
         node.current_term = 5;
-        let result =
-            node.handle_append_entries(3, NodeId(2), 0, 0, vec![], 0);
+        let result = node.handle_append_entries(3, NodeId(2), 0, 0, vec![], 0);
         assert!(!result.success);
         assert_eq!(result.term, 5);
     }
@@ -597,25 +596,29 @@ mod tests {
     fn test_append_entries_missing_prev() {
         let mut node = RaftNode::new(NodeId(1), 3);
         // prev_log_index=5 but log is empty → fail
-        let result =
-            node.handle_append_entries(1, NodeId(2), 5, 1, vec![], 0);
+        let result = node.handle_append_entries(1, NodeId(2), 5, 1, vec![], 0);
         assert!(!result.success);
     }
 
     #[test]
     fn test_append_entries_wrong_prev_term() {
         let mut node = RaftNode::new(NodeId(1), 3);
-        node.log.push(LogEntry { term: 1, entry: make_entry(1) });
+        node.log.push(LogEntry {
+            term: 1,
+            entry: make_entry(1),
+        });
         // prev_log_index=1, prev_log_term=2 but actual term is 1 → conflict
-        let result =
-            node.handle_append_entries(2, NodeId(2), 1, 2, vec![], 0);
+        let result = node.handle_append_entries(2, NodeId(2), 1, 2, vec![], 0);
         assert!(!result.success);
     }
 
     #[test]
     fn test_append_entries_updates_commit() {
         let mut node = RaftNode::new(NodeId(1), 3);
-        let entries = vec![LogEntry { term: 1, entry: make_entry(1) }];
+        let entries = vec![LogEntry {
+            term: 1,
+            entry: make_entry(1),
+        }];
         node.handle_append_entries(1, NodeId(2), 0, 0, entries, 1);
         assert_eq!(node.commit_index, 1);
     }
@@ -671,7 +674,10 @@ mod tests {
         let mut node = RaftNode::new(NodeId(1), 3);
         node.current_term = 1;
         node.role = RaftRole::Leader;
-        node.log.push(LogEntry { term: 1, entry: make_entry(1) });
+        node.log.push(LogEntry {
+            term: 1,
+            entry: make_entry(1),
+        });
         node.add_peer(NodeId(2));
         node.add_peer(NodeId(3));
         // Leader's match_index for self
@@ -688,8 +694,14 @@ mod tests {
     fn test_entries_for_peer() {
         let mut node = RaftNode::new(NodeId(1), 3);
         node.add_peer(NodeId(2));
-        node.log.push(LogEntry { term: 1, entry: make_entry(1) });
-        node.log.push(LogEntry { term: 1, entry: make_entry(1) });
+        node.log.push(LogEntry {
+            term: 1,
+            entry: make_entry(1),
+        });
+        node.log.push(LogEntry {
+            term: 1,
+            entry: make_entry(1),
+        });
 
         // next_index was set when peer was added (to 1 since log was empty then)
         let (prev_idx, prev_term, entries) = node.entries_for_peer(NodeId(2));

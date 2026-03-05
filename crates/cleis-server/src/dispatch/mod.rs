@@ -170,7 +170,11 @@ fn validate_key_nonempty(key: &str, corr_id: u64) -> Option<Frame> {
 ///
 /// When `try_reserve` fails, attempts eviction first (up to 3 rounds).
 /// Returns `ServerBusy` only if eviction cannot free enough memory.
-async fn check_memory_pressure(engine: &Engine, corr_id: u64, estimated_bytes: u64) -> Option<Frame> {
+async fn check_memory_pressure(
+    engine: &Engine,
+    corr_id: u64,
+    estimated_bytes: u64,
+) -> Option<Frame> {
     if engine.memory_mgr.try_reserve(estimated_bytes) {
         // Reservation succeeded — memory is atomically claimed
         engine.memory_mgr.check_pressure();
@@ -320,23 +324,23 @@ pub async fn dispatch(
     // and the target key (if applicable). Extracts key from payload for single-key
     // commands. Multi-key commands (MGET/MSET/TXN_EXEC) check keys individually
     // inside their respective dispatch handlers.
-    if ctx.acl.is_enabled() {
-        if let Some(ref username) = session.authenticated_user {
-            let extracted_key = extract_key_for_auth(&cmd, &frame.payload);
-            if !ctx.acl.authorize(username, &cmd, extracted_key.as_deref()) {
-                warn!(
-                    corr_id, cmd = cmd_name, user = %username,
-                    key = extracted_key.as_deref().unwrap_or("(none)"),
-                    "permission denied"
-                );
-                ctx.metrics.inc_command(cmd_name);
-                ctx.metrics.inc_error(cmd_name, "PermissionDenied");
-                return make_error_response(
-                    corr_id,
-                    ResponseCode::PermissionDenied,
-                    "permission denied for this command",
-                );
-            }
+    if ctx.acl.is_enabled()
+        && let Some(ref username) = session.authenticated_user
+    {
+        let extracted_key = extract_key_for_auth(&cmd, &frame.payload);
+        if !ctx.acl.authorize(username, &cmd, extracted_key.as_deref()) {
+            warn!(
+                corr_id, cmd = cmd_name, user = %username,
+                key = extracted_key.as_deref().unwrap_or("(none)"),
+                "permission denied"
+            );
+            ctx.metrics.inc_command(cmd_name);
+            ctx.metrics.inc_error(cmd_name, "PermissionDenied");
+            return make_error_response(
+                corr_id,
+                ResponseCode::PermissionDenied,
+                "permission denied for this command",
+            );
         }
     }
 
@@ -347,11 +351,27 @@ pub async fn dispatch(
         Command::Get => dispatch_get(engine, corr_id, &frame.payload, ctx),
 
         Command::Set => {
-            dispatch_set(engine, corr_id, &frame.payload, frame.flags, swarm.clone(), ctx).await
+            dispatch_set(
+                engine,
+                corr_id,
+                &frame.payload,
+                frame.flags,
+                swarm.clone(),
+                ctx,
+            )
+            .await
         }
 
         Command::Delete => {
-            dispatch_delete(engine, corr_id, &frame.payload, frame.flags, swarm.clone(), ctx).await
+            dispatch_delete(
+                engine,
+                corr_id,
+                &frame.payload,
+                frame.flags,
+                swarm.clone(),
+                ctx,
+            )
+            .await
         }
 
         Command::Exists => dispatch_exists(engine, corr_id, &frame.payload).await,
@@ -390,7 +410,9 @@ pub async fn dispatch(
         // ===== CQL operations =====
         Command::Query => dispatch_query(engine, corr_id, &frame.payload).await,
 
-        Command::Subscribe => dispatch_subscribe(engine, corr_id, &frame.payload, ctx, session).await,
+        Command::Subscribe => {
+            dispatch_subscribe(engine, corr_id, &frame.payload, ctx, session).await
+        }
 
         Command::Unsubscribe => {
             // Unregister the active subscription from the LiveQueryRegistry
@@ -429,15 +451,17 @@ pub async fn dispatch(
     ctx.metrics.record_latency(elapsed.as_micros() as u64);
 
     // Track errors by response code
-    if let Ok(rc) = ResponseCode::from_code(resp.code) {
-        if rc != ResponseCode::Ok && rc != ResponseCode::NotFound {
-            ctx.metrics.inc_error(cmd_name, &format!("{:?}", rc));
-        }
+    if let Ok(rc) = ResponseCode::from_code(resp.code)
+        && rc != ResponseCode::Ok
+        && rc != ResponseCode::NotFound
+    {
+        ctx.metrics.inc_error(cmd_name, &format!("{:?}", rc));
     }
 
     // Slow log: requests taking > 10ms
     if elapsed.as_millis() > 10 {
-        ctx.metrics.record_slow(cmd_name, elapsed.as_micros() as u64);
+        ctx.metrics
+            .record_slow(cmd_name, elapsed.as_micros() as u64);
         debug!(
             corr_id,
             cmd = cmd_name,

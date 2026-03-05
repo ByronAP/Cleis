@@ -67,7 +67,8 @@ impl Shard {
         match self.data.get(&key) {
             Some(chain) => {
                 let old_head = chain.head();
-                let old_size = std::mem::size_of::<Version>() + 80
+                let old_size = std::mem::size_of::<Version>()
+                    + 80
                     + old_head.value.as_ref().map_or(0, |v| v.approx_size());
                 let version = Arc::new(Version {
                     commit_ts: ts,
@@ -196,23 +197,19 @@ impl Shard {
                 let head = chain.head();
 
                 // Write to cold storage BEFORE freeing memory
-                if let Some(ref on_evict) = self.on_evict {
-                    if let Some(ref val) = head.value {
-                        let key_bytes = key.to_string().into_bytes();
-                        let value_bytes = match val.as_ref() {
-                            Value::Bytes(b) => b.to_vec(),
-                            // For non-Bytes types, store debug repr as bytes.
-                            // These are extremely rare in practice.
-                            other => format!("{:?}", other).into_bytes(),
-                        };
-                        // Extract TTL expiry if present
-                        let expires_at_ms = head
-                            .expires_at
-                            .as_ref()
-                            .map(|ts| ts.as_u64())
-                            .unwrap_or(0);
-                        on_evict(&key_bytes, &value_bytes, expires_at_ms);
-                    }
+                if let Some(ref on_evict) = self.on_evict
+                    && let Some(ref val) = head.value
+                {
+                    let key_bytes = key.to_string().into_bytes();
+                    let value_bytes = match val.as_ref() {
+                        Value::Bytes(b) => b.to_vec(),
+                        // For non-Bytes types, store debug repr as bytes.
+                        // These are extremely rare in practice.
+                        other => format!("{:?}", other).into_bytes(),
+                    };
+                    // Extract TTL expiry if present
+                    let expires_at_ms = head.expires_at.as_ref().map(|ts| ts.as_u64()).unwrap_or(0);
+                    on_evict(&key_bytes, &value_bytes, expires_at_ms);
                 }
 
                 if let Some(ref val) = head.value {

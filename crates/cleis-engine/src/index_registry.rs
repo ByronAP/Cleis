@@ -49,7 +49,9 @@ impl IndexRegistry {
         let index: Arc<dyn SecondaryIndex> = match index_type {
             IndexType::Hash => Arc::new(HashIndex::new(name.to_string(), field_path.to_string())),
             IndexType::BTree => Arc::new(BTreeIndex::new(name.to_string(), field_path.to_string())),
-            IndexType::FullText => Arc::new(FullTextIndex::new(name.to_string(), field_path.to_string())),
+            IndexType::FullText => {
+                Arc::new(FullTextIndex::new(name.to_string(), field_path.to_string()))
+            }
         };
 
         self.indexes.insert(key.clone(), index);

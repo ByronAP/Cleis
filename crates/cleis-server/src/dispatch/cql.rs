@@ -6,10 +6,7 @@ use std::sync::Arc;
 // ===== CQL query handler =====
 
 /// Build IndexInfo slice from the engine's index registry for a given collection.
-fn build_index_info(
-    engine: &Engine,
-    collection: &str,
-) -> Vec<cleis_cql::IndexInfo> {
+fn build_index_info(engine: &Engine, collection: &str) -> Vec<cleis_cql::IndexInfo> {
     engine
         .index_registry
         .list_indexes(collection)
@@ -92,7 +89,7 @@ pub(super) async fn dispatch_query(engine: &Engine, corr_id: u64, payload: &[u8]
             let read_ts = HLCTimestamp::now(&engine.clock);
             match engine.route(&key).get(key, read_ts).await {
                 Ok(Some(value)) => {
-                    let payload = value_to_raw_bytes(&*value);
+                    let payload = value_to_raw_bytes(&value);
                     Frame {
                         correlation_id: corr_id,
                         flags: FrameFlags::empty(),
@@ -108,8 +105,13 @@ pub(super) async fn dispatch_query(engine: &Engine, corr_id: u64, payload: &[u8]
         cleis_cql::Statement::Set(s) => {
             let key = Key::parse(&s.key);
             let value = s.value.to_value();
-            let ttl = s.ttl.filter(|&s| s > 0)
-                .or_else(|| { let d = engine.default_ttl_seconds; if d > 0 { Some(d) } else { None } })
+            let ttl = s
+                .ttl
+                .filter(|&s| s > 0)
+                .or_else(|| {
+                    let d = engine.default_ttl_seconds;
+                    if d > 0 { Some(d) } else { None }
+                })
                 .map(cleis_core::TtlPolicy::with_ttl_seconds);
             match engine.route(&key).set(key, Arc::new(value), ttl).await {
                 Ok(()) => {

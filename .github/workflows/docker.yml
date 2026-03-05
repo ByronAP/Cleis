@@ -5,16 +5,18 @@
 # and armv7 using Docker Buildx with QEMU emulation. Pushes multi-arch
 # manifests to GitHub Container Registry (GHCR).
 #
-# Triggers:
-#   - Push to main branch (tagged as :edge)
-#   - Version tags v* (tagged as :latest, :X.Y.Z, :X.Y, :X)
+# Versioning (mirrors release.yml):
+#   - Push to dev   → tagged :dev
+#   - Push to main  → tagged :edge, :X.Y.Z (auto-computed)
+#   - Version tags  → tagged :latest, :X.Y.Z, :X.Y, :X
+#   - Manual dispatch
 # =============================================================================
 
 name: Docker Multi-Arch Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -34,6 +36,8 @@ jobs:
       # -----------------------------------------------------------------
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up QEMU (ARM emulation)
         uses: docker/setup-qemu-action@v3
@@ -49,6 +53,25 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # -----------------------------------------------------------------
+      # Compute version for branch-based builds
+      # -----------------------------------------------------------------
+      - name: Compute version
+        id: version
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          BASE=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
+          MAJOR=$(echo "$BASE" | cut -d. -f1)
+          MINOR=$(echo "$BASE" | cut -d. -f2)
+          LATEST_TAG=$(git tag -l "v${MAJOR}.${MINOR}.*" --sort=-v:refname | grep -v '-' | head -1 || true)
+          if [ -z "$LATEST_TAG" ]; then
+            NEXT_BUILD=0
+          else
+            LAST_BUILD=$(echo "$LATEST_TAG" | sed "s/v${MAJOR}\.${MINOR}\.\(.*\)/\1/")
+            NEXT_BUILD=$((LAST_BUILD + 1))
+          fi
+          echo "version=${MAJOR}.${MINOR}.${NEXT_BUILD}" >> "$GITHUB_OUTPUT"
+
+      # -----------------------------------------------------------------
       # Compute image tags from git ref
       # -----------------------------------------------------------------
       - name: Extract metadata (tags, labels)
@@ -57,11 +80,12 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/cleis
           tags: |
-            type=ref,event=branch
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
             type=edge,branch=main
+            type=raw,value=${{ steps.version.outputs.version }},enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=dev,enable=${{ github.ref == 'refs/heads/dev' }}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
       # -----------------------------------------------------------------
@@ -74,9 +98,7 @@ jobs:
           file: Dockerfile.slim
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
-          tags: |
-            ${{ steps.meta.outputs.tags }}
-            ${{ env.REGISTRY }}/cleis:slim
+          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -93,7 +115,8 @@ jobs:
           file: Dockerfile.debug
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           push: true
-          tags: ${{ env.REGISTRY }}/cleis:debug
+          tags: |
+            ${{ env.REGISTRY }}/cleis:debug
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
