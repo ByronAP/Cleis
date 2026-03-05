@@ -8,8 +8,6 @@ use cleis_codec::{Command, Frame, FrameCodec, FrameFlags, ResponseCode};
 use proptest::prelude::*;
 use tokio_util::codec::{Decoder, Encoder};
 
-
-
 /// Strategy for generating random payloads (0..256 bytes).
 fn arb_payload() -> impl Strategy<Value = Vec<u8>> {
     prop::collection::vec(any::<u8>(), 0..256)

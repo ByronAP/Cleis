@@ -8,8 +8,6 @@ use cleis_mvcc::version::{Version, VersionChain};
 use proptest::prelude::*;
 use std::sync::Arc;
 
-
-
 /// Build a version chain from a sorted list of (timestamp, value) pairs.
 fn build_chain(versions: Vec<(u64, Option<Arc<Value>>)>) -> VersionChain {
     assert!(!versions.is_empty());
