@@ -31,13 +31,15 @@ FROM rust:bookworm AS builder
 
 ARG TARGETPLATFORM
 
-RUN apt-get update \
+RUN dpkg --add-architecture arm64 \
+    && dpkg --add-architecture armhf \
+    && apt-get update \
     && apt-get install -y --no-install-recommends \
         protobuf-compiler \
         cmake \
         musl-tools \
-        gcc-aarch64-linux-gnu \
-        gcc-arm-linux-gnueabihf \
+        crossbuild-essential-arm64 \
+        crossbuild-essential-armhf \
     && rm -rf /var/lib/apt/lists/*
 
 RUN rustup target add \
