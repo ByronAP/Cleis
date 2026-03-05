@@ -418,15 +418,18 @@ dependencies = [
  "axum-server",
  "cleis-core",
  "cleis-engine",
- "cleis-proto",
  "dashmap",
  "mime_guess",
  "prometheus-client",
+ "prost",
  "rust-embed",
  "rustls",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-build",
  "tracing",
 ]
 
@@ -436,7 +439,6 @@ version = "0.1.0"
 dependencies = [
  "cleis-core",
  "cleis-engine",
- "cleis-proto",
  "cleis-raft",
  "dashmap",
  "rand 0.8.5",
@@ -538,21 +540,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "cleis-proto"
-version = "0.1.0"
-dependencies = [
- "prost",
- "tonic",
- "tonic-build",
-]
-
-[[package]]
 name = "cleis-raft"
 version = "0.1.0"
 dependencies = [
  "cleis-core",
  "cleis-engine",
- "cleis-proto",
  "rand 0.8.5",
  "rmp-serde",
  "serde",
@@ -575,7 +567,6 @@ dependencies = [
  "cleis-cql",
  "cleis-engine",
  "cleis-mvcc",
- "cleis-proto",
  "cleis-raft",
  "cleis-storage",
  "futures",
@@ -2592,7 +2583,7 @@ dependencies = [
  "serde_spanned",
  "toml_datetime",
  "toml_write",
- "winnow 0.7.14",
+ "winnow 0.7.15",
 ]
 
 [[package]]
@@ -3304,9 +3295,9 @@ dependencies = [
 
 [[package]]
 name = "winnow"
-version = "0.7.14"
+version = "0.7.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a5364e9d77fcdeeaa6062ced926ee3381faa2ee02d3eb83a5c27a8825540829"
+checksum = "df79d97927682d2fd8adb29682d1140b343be4ac0f08fd68b7765d9c059d3945"
 dependencies = [
  "memchr",
 ]

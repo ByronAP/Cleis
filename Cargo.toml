@@ -102,7 +102,7 @@ winnow = "0.6"              # Parser combinator
 tonic = "0.12"              # gRPC server and client
 tonic-build = "0.12"        # gRPC code generation (build dependency)
 prost = "0.13"              # Protocol Buffers runtime
-rustls = { version = "0.23", features = ["ring"] }  # TLS (ring crypto provider)
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "logging", "std", "tls12"] }  # TLS (aws-lc-rs crypto provider)
 rustls-pemfile = "2"        # PEM certificate parsing
 tokio-rustls = "0.26"       # Async TLS streams
 axum = "0.7"                # HTTP framework (admin dashboard, metrics endpoint)
