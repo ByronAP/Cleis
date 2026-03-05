@@ -39,22 +39,17 @@ RUN apt-get update \
         cmake \
         musl-tools \
         gcc-aarch64-linux-gnu \
-        gcc-arm-linux-gnueabihf \
     && rm -rf /var/lib/apt/lists/*
 
 # Install all musl Rust targets
 RUN rustup target add \
     x86_64-unknown-linux-musl \
-    aarch64-unknown-linux-musl \
-    armv7-unknown-linux-musleabihf
+    aarch64-unknown-linux-musl
 
 # Configure cross-compilation linkers
 ENV CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc \
     AR_aarch64_unknown_linux_musl=aarch64-linux-gnu-ar \
-    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc \
-    CC_armv7_unknown_linux_musleabihf=arm-linux-gnueabihf-gcc \
-    AR_armv7_unknown_linux_musleabihf=arm-linux-gnueabihf-ar \
-    CARGO_TARGET_ARMV7_UNKNOWN_LINUX_MUSLEABIHF_LINKER=arm-linux-gnueabihf-gcc
+    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc
 
 WORKDIR /usr/src/cleis
 COPY . .
@@ -64,7 +59,6 @@ RUN set -eux; \
     case "${TARGETPLATFORM}" in \
         linux/amd64)  RUST_TARGET="x86_64-unknown-linux-musl" ;; \
         linux/arm64)  RUST_TARGET="aarch64-unknown-linux-musl" ;; \
-        linux/arm/v7) RUST_TARGET="armv7-unknown-linux-musleabihf" ;; \
         *)            echo "Unsupported platform: ${TARGETPLATFORM}" && exit 1 ;; \
     esac; \
     RUSTFLAGS="-C target-feature=+crt-static" \
@@ -79,7 +73,6 @@ RUN set -eux; \
     case "${TARGETPLATFORM}" in \
         linux/amd64)  strip /out/cleis-server /out/cleis-cli ;; \
         linux/arm64)  aarch64-linux-gnu-strip /out/cleis-server /out/cleis-cli ;; \
-        linux/arm/v7) arm-linux-gnueabihf-strip /out/cleis-server /out/cleis-cli ;; \
     esac
 
 # ---------------------------------------------------------------------------
