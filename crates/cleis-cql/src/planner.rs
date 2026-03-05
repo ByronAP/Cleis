@@ -1,6 +1,6 @@
 //! Query planner for CQL SELECT statements.
 //!
-//! Transforms a parsed [`SelectStmt`](crate::SelectStmt) AST into a
+//! Transforms a parsed [`SelectStmt`] AST into a
 //! [`PlanNode`] execution plan that describes index lookups, scans,
 //! filtering, sorting, and limit operations.
 
