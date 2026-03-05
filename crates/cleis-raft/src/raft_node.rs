@@ -377,7 +377,7 @@ impl RaftNode {
     ///
     /// Called after receiving AppendEntries responses from followers.
     /// Advances commit_index to the highest N such that a majority
-    /// of match_index[i] >= N and log[N].term == currentTerm.
+    /// of `match_index[i] >= N` and `log[N].term == currentTerm`.
     pub fn try_advance_commit(&mut self) {
         if self.role != RaftRole::Leader {
             return;

@@ -8,7 +8,7 @@
 //! ## Resilience
 //!
 //! - **Retry with backoff**: If both probes fail (e.g. peer not yet up), retries
-//!   up to [`MAX_RETRIES`] times with exponential backoff before falling back.
+//!   up to `MAX_RETRIES` times with exponential backoff before falling back.
 //! - **Periodic re-probe**: A background task re-probes all peers on a
 //!   configurable interval and updates their resolved transport if conditions
 //!   change. See [`start_periodic_reprobe`].
@@ -89,7 +89,7 @@ impl PeerTransport {
     /// Resolve Auto to a concrete transport for a given peer.
     ///
     /// - `Auto`: probes both TCP and QUIC, picks the one with lower latency.
-    ///   If both fail, retries up to [`MAX_RETRIES`] times with exponential
+    ///   If both fail, retries up to `MAX_RETRIES` times with exponential
     ///   backoff before falling back to TCP.
     /// - `Tcp` / `Quic`: returns the hard-coded choice without probing.
     pub async fn resolve(&self, addr: SocketAddr, quic_port: u16) -> ProbeResult {
