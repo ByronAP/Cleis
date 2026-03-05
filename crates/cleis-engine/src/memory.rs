@@ -152,14 +152,14 @@ fn read_cgroup_available() -> Option<(u64, u64)> {
     // --- cgroup v2 (modern Docker, Kubernetes) ---
     if let Ok(max_content) = std::fs::read_to_string("/sys/fs/cgroup/memory.max") {
         let trimmed = max_content.trim();
-        if trimmed != "max" {
-            if let Ok(limit) = trimmed.parse::<u64>() {
-                let current = std::fs::read_to_string("/sys/fs/cgroup/memory.current")
-                    .ok()
-                    .and_then(|s| s.trim().parse::<u64>().ok())
-                    .unwrap_or(0);
-                return Some((limit, limit.saturating_sub(current)));
-            }
+        if trimmed != "max"
+            && let Ok(limit) = trimmed.parse::<u64>()
+        {
+            let current = std::fs::read_to_string("/sys/fs/cgroup/memory.current")
+                .ok()
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .unwrap_or(0);
+            return Some((limit, limit.saturating_sub(current)));
         }
     }
 
@@ -195,19 +195,18 @@ fn read_cgroup_limit() -> u64 {
     // cgroup v2
     if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory.max") {
         let trimmed = content.trim();
-        if trimmed != "max" {
-            if let Ok(limit) = trimmed.parse::<u64>() {
-                return limit;
-            }
+        if trimmed != "max"
+            && let Ok(limit) = trimmed.parse::<u64>()
+        {
+            return limit;
         }
     }
     // cgroup v1
-    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.limit_in_bytes") {
-        if let Ok(limit) = content.trim().parse::<u64>() {
-            if limit < (1u64 << 62) {
-                return limit;
-            }
-        }
+    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.limit_in_bytes")
+        && let Ok(limit) = content.trim().parse::<u64>()
+        && limit < (1u64 << 62)
+    {
+        return limit;
     }
     0
 }
@@ -231,33 +230,33 @@ fn read_live_cgroup_usage() -> Option<u64> {
     // cgroup v2: prefer anonymous RSS from memory.stat
     if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory.stat") {
         for line in content.lines() {
-            if let Some(val) = line.strip_prefix("anon ") {
-                if let Ok(anon_bytes) = val.trim().parse::<u64>() {
-                    return Some(anon_bytes);
-                }
+            if let Some(val) = line.strip_prefix("anon ")
+                && let Ok(anon_bytes) = val.trim().parse::<u64>()
+            {
+                return Some(anon_bytes);
             }
         }
     }
     // cgroup v1: try for rss from memory.stat
     if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.stat") {
         for line in content.lines() {
-            if let Some(val) = line.strip_prefix("total_rss ") {
-                if let Ok(rss) = val.trim().parse::<u64>() {
-                    return Some(rss);
-                }
+            if let Some(val) = line.strip_prefix("total_rss ")
+                && let Ok(rss) = val.trim().parse::<u64>()
+            {
+                return Some(rss);
             }
         }
     }
     // Fallback: total usage (includes page cache)
-    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory.current") {
-        if let Ok(usage) = content.trim().parse::<u64>() {
-            return Some(usage);
-        }
+    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory.current")
+        && let Ok(usage) = content.trim().parse::<u64>()
+    {
+        return Some(usage);
     }
-    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.usage_in_bytes") {
-        if let Ok(usage) = content.trim().parse::<u64>() {
-            return Some(usage);
-        }
+    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.usage_in_bytes")
+        && let Ok(usage) = content.trim().parse::<u64>()
+    {
+        return Some(usage);
     }
     None
 }

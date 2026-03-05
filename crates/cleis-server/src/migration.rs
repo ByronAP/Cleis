@@ -1,6 +1,6 @@
 //! Shard migration controller for Cleis cluster rebalancing.
 //!
-//! When the Raft state machine applies a [`ShardMapUpdate`], some shards may
+//! When the Raft state machine applies a `ShardMapUpdate`, some shards may
 //! need to transfer from one node to another. The [`MigrationController`]
 //! handles draining shard data to a target node and ingesting batches received
 //! from a source node.

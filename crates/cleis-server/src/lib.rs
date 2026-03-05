@@ -8,7 +8,7 @@
 //!
 //! - [`dispatch`] — Routes incoming frames to engine operations.
 //! - [`protocol`] — Wire protocol request/response DTO types.
-//! - [`config`] — Server configuration (`cleis.toml`).
+//! - `config` — Server configuration (`cleis.toml`).
 //! - [`grpc_admin`] — Admin gRPC service (metrics, cluster management).
 //! - [`grpc_cluster`] — Internal cluster gRPC service.
 //! - [`auth`] — Authentication and ACL.

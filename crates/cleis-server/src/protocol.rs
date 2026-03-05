@@ -1,6 +1,6 @@
 //! Wire protocol request and response types for the CleisBin protocol.
 //!
-//! These types are serialized to/from MessagePack and transmitted in [`Frame`]
+//! These types are serialized to/from MessagePack and transmitted in `Frame`
 //! payloads. They are public for use by integration tests and client SDKs.
 
 use serde::{Deserialize, Serialize};

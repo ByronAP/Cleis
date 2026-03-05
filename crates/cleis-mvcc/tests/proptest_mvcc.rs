@@ -8,18 +8,7 @@ use cleis_mvcc::version::{Version, VersionChain};
 use proptest::prelude::*;
 use std::sync::Arc;
 
-/// Generate a random HLC timestamp in a reasonable range.
-fn arb_ts() -> impl Strategy<Value = HLCTimestamp> {
-    (1u64..10_000).prop_map(|t| HLCTimestamp::new(t, 0))
-}
 
-/// Generate a random version value (Some(Int) or None for tombstone).
-fn arb_version_value() -> impl Strategy<Value = Option<Arc<Value>>> {
-    prop_oneof![
-        Just(None), // tombstone
-        any::<i64>().prop_map(|i| Some(Arc::new(Value::Int(i)))),
-    ]
-}
 
 /// Build a version chain from a sorted list of (timestamp, value) pairs.
 fn build_chain(versions: Vec<(u64, Option<Arc<Value>>)>) -> VersionChain {

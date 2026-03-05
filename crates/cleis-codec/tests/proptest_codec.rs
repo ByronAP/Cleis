@@ -8,13 +8,7 @@ use cleis_codec::{Command, Frame, FrameCodec, FrameFlags, ResponseCode};
 use proptest::prelude::*;
 use tokio_util::codec::{Decoder, Encoder};
 
-/// Strategy for generating valid FrameFlags combinations.
-fn arb_flags() -> impl Strategy<Value = FrameFlags> {
-    prop::bits::u8::ANY.prop_map(|bits| {
-        // Mask to only valid flag bits (STREAM=1, COMPRESS=2, TXN=4, LAST=8, SYNC_ACK=16)
-        FrameFlags::from_bits_truncate(bits)
-    })
-}
+
 
 /// Strategy for generating random payloads (0..256 bytes).
 fn arb_payload() -> impl Strategy<Value = Vec<u8>> {
