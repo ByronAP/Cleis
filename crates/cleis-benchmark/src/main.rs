@@ -262,7 +262,7 @@ impl rustls::client::danger::ServerCertVerifier for InsecureVerifier {
     }
 
     fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
-        rustls::crypto::ring::default_provider()
+        rustls::crypto::aws_lc_rs::default_provider()
             .signature_verification_algorithms
             .supported_schemes()
     }
@@ -372,7 +372,7 @@ async fn run_test(addr: &str, args: &Args, test: &str) -> (u64, std::time::Durat
 #[tokio::main]
 async fn main() {
     // Install ring as the default crypto provider
-    rustls::crypto::ring::default_provider()
+    rustls::crypto::aws_lc_rs::default_provider()
         .install_default()
         .expect("Failed to install ring crypto provider");
 

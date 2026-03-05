@@ -108,8 +108,8 @@ tokio-rustls = "0.26"       # Async TLS streams
 axum = "0.7"                # HTTP framework (admin dashboard, metrics endpoint)
 axum-server = { version = "0.7", features = ["tls-rustls"] }  # TLS HTTP server for admin
 tokio-stream = "0.1"        # Stream utilities for gRPC streaming
-quinn = "0.11"              # QUIC transport
-rcgen = "0.13"              # Self-signed certificate generation (dev/testing)
+quinn = { version = "0.11", default-features = false, features = ["runtime-tokio", "rustls-aws-lc-rs", "log", "platform-verifier"] }  # QUIC transport (aws-lc-rs)
+rcgen = { version = "0.13", default-features = false, features = ["aws_lc_rs", "pem"] }  # Self-signed cert generation (aws-lc-rs)
 
 # --- Cluster consensus and membership ---
 openraft = "0.9"            # Raft consensus (metadata-only, not data path)

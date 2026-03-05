@@ -2,11 +2,11 @@
 //!
 //! Each key in the data store has a [`VersionChain`] — a singly-linked list of
 //! [`Version`] nodes ordered newest-to-oldest. The chain head is stored in an
-//! [`ArcSwap`](arc_swap::ArcSwap), enabling zero-lock atomic reads: any reader
+//! [`ArcSwap`], enabling zero-lock atomic reads: any reader
 //! can load the head pointer and walk the chain without acquiring a mutex.
 //!
 //! Writers prepend new versions at commit time via [`VersionChain::prepend()`].
-//! The [`GarbageCollector`](crate::GarbageCollector) periodically prunes old
+//! The garbage collector periodically prunes old
 //! versions that are no longer visible to any active transaction.
 
 use arc_swap::ArcSwap;

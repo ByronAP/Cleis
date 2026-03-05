@@ -1,7 +1,7 @@
 //! Individual shard worker: event loop, data storage, and message processing.
 //!
 //! Each [`Shard`] owns a partition of the keyspace and runs on a single tokio
-//! task. It receives [`ShardMessage`](crate::ShardMessage)s via a bounded channel and
+//! task. It receives [`ShardMessage`]s via a bounded channel and
 //! processes them sequentially, ensuring thread-safety without cross-shard locking.
 
 use cleis_core::{Key, ShardId};

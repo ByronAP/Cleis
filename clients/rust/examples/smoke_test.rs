@@ -23,7 +23,7 @@ fn fail(name: &str, e: &dyn std::fmt::Display) {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let addr = std::env::args().nth(1).unwrap_or_else(|| "127.0.0.1:6380".into());
 
     let client = CleisClient::builder()
