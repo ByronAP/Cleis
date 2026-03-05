@@ -37,7 +37,7 @@ cargo fmt --all -- --check                 # format check
 - Add `///` doc comments to all public types, methods, and functions
 - Use named constants instead of magic numbers
 - Keep functions focused (single responsibility)
-- Follow the workspace layer constraints (see `CLAUDE.md`)
+- Follow the workspace layer constraints (see [docs/architecture.md](docs/architecture.md))
 
 ### Architecture Constraints
 

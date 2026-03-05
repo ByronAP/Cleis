@@ -466,15 +466,18 @@ dependencies = [
  "axum-server",
  "cleis-core",
  "cleis-engine",
- "cleis-proto",
  "dashmap",
  "mime_guess",
  "prometheus-client",
+ "prost",
  "rust-embed",
  "rustls",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-stream",
+ "tonic",
+ "tonic-build",
  "tracing",
 ]
 
@@ -500,7 +503,6 @@ dependencies = [
  "clap",
  "cleis-codec",
  "cleis-core",
- "cleis-proto",
  "futures",
  "rmp-serde",
  "rustyline",
@@ -508,7 +510,6 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-util",
- "tonic",
 ]
 
 [[package]]
@@ -517,7 +518,6 @@ version = "0.1.0"
 dependencies = [
  "cleis-core",
  "cleis-engine",
- "cleis-proto",
  "cleis-raft",
  "dashmap",
  "rand 0.8.5",
@@ -614,21 +614,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "cleis-proto"
-version = "0.1.0"
-dependencies = [
- "prost",
- "tonic",
- "tonic-build",
-]
-
-[[package]]
 name = "cleis-raft"
 version = "0.1.0"
 dependencies = [
  "cleis-core",
  "cleis-engine",
- "cleis-proto",
  "rand 0.8.5",
  "rmp-serde",
  "serde",
@@ -652,7 +642,6 @@ dependencies = [
  "cleis-cql",
  "cleis-engine",
  "cleis-mvcc",
- "cleis-proto",
  "cleis-raft",
  "cleis-storage",
  "futures",

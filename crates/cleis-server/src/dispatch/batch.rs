@@ -1,40 +1,66 @@
 use super::*;
-use std::sync::Arc;
-use bytes::Bytes;
-use cleis_codec::{Command, Frame, FrameFlags, ResponseCode};
-use cleis_core::{HLCTimestamp, Key, Value};
-use cleis_cluster::SwarmController;
-use cleis_engine::Engine;
-use tracing::warn;
 use crate::Session;
 use crate::dispatch::crud::replicate_write;
+use bytes::Bytes;
+use cleis_cluster::SwarmController;
+use cleis_codec::{Command, Frame, FrameFlags, ResponseCode};
+use cleis_core::{HLCTimestamp, Key, Value};
+use cleis_engine::Engine;
+use std::sync::Arc;
+use tracing::warn;
 
 // ===== Batch operation handlers =====
 
-pub(super) async fn dispatch_mget(engine: &Engine, corr_id: u64, payload: &[u8], session: &Session, ctx: &DispatchContext) -> Frame {
+pub(super) async fn dispatch_mget(
+    engine: &Engine,
+    corr_id: u64,
+    payload: &[u8],
+    session: &Session,
+    ctx: &DispatchContext,
+) -> Frame {
     let req: MGetRequest = match decode_payload(payload) {
         Ok(r) => r,
         Err(f) => return f,
     };
     if req.keys.is_empty() {
-        warn!(corr_id, "invalid param received from client: MGET with empty keys array");
-        return make_error_response(corr_id, ResponseCode::BadRequest, "MGET requires at least one key");
+        warn!(
+            corr_id,
+            "invalid param received from client: MGET with empty keys array"
+        );
+        return make_error_response(
+            corr_id,
+            ResponseCode::BadRequest,
+            "MGET requires at least one key",
+        );
     }
     if req.keys.len() > MAX_MGET_KEYS {
-        warn!(corr_id, count = req.keys.len(), max = MAX_MGET_KEYS, "invalid param received from client: MGET key count exceeds limit");
-        return make_error_response(corr_id, ResponseCode::BadRequest, &format!("MGET too many keys: {} (max: {})", req.keys.len(), MAX_MGET_KEYS));
+        warn!(
+            corr_id,
+            count = req.keys.len(),
+            max = MAX_MGET_KEYS,
+            "invalid param received from client: MGET key count exceeds limit"
+        );
+        return make_error_response(
+            corr_id,
+            ResponseCode::BadRequest,
+            &format!(
+                "MGET too many keys: {} (max: {})",
+                req.keys.len(),
+                MAX_MGET_KEYS
+            ),
+        );
     }
     // Per-key ACL check
-    if ctx.acl.is_enabled() {
-        if let Some(ref username) = session.authenticated_user {
-            for key_str in &req.keys {
-                if !ctx.acl.authorize(username, &Command::Get, Some(key_str)) {
-                    return make_error_response(
-                        corr_id,
-                        ResponseCode::PermissionDenied,
-                        &format!("access denied for key '{}'" , key_str),
-                    );
-                }
+    if ctx.acl.is_enabled()
+        && let Some(ref username) = session.authenticated_user
+    {
+        for key_str in &req.keys {
+            if !ctx.acl.authorize(username, &Command::Get, Some(key_str)) {
+                return make_error_response(
+                    corr_id,
+                    ResponseCode::PermissionDenied,
+                    &format!("access denied for key '{}'", key_str),
+                );
             }
         }
     }
@@ -45,7 +71,7 @@ pub(super) async fn dispatch_mget(engine: &Engine, corr_id: u64, payload: &[u8],
         let key = Key::parse(key_str);
         match engine.route(&key).get(key, read_ts).await {
             Ok(Some(val)) => {
-                let raw = value_to_raw_bytes(&*val);
+                let raw = value_to_raw_bytes(&val);
                 values.push((true, Some(raw)));
             }
             Ok(None) | Err(_) => {
@@ -102,33 +128,51 @@ pub(super) async fn dispatch_mset(
         Err(f) => return f,
     };
     if req.entries.is_empty() {
-        warn!(corr_id, "invalid param received from client: MSET with empty entries array");
-        return make_error_response(corr_id, ResponseCode::BadRequest, "MSET requires at least one entry");
+        warn!(
+            corr_id,
+            "invalid param received from client: MSET with empty entries array"
+        );
+        return make_error_response(
+            corr_id,
+            ResponseCode::BadRequest,
+            "MSET requires at least one entry",
+        );
     }
     if req.entries.len() > MAX_MSET_ENTRIES {
-        warn!(corr_id, count = req.entries.len(), max = MAX_MSET_ENTRIES, "invalid param received from client: MSET entry count exceeds limit");
-        return make_error_response(corr_id, ResponseCode::BadRequest, &format!("MSET too many entries: {} (max: {})", req.entries.len(), MAX_MSET_ENTRIES));
+        warn!(
+            corr_id,
+            count = req.entries.len(),
+            max = MAX_MSET_ENTRIES,
+            "invalid param received from client: MSET entry count exceeds limit"
+        );
+        return make_error_response(
+            corr_id,
+            ResponseCode::BadRequest,
+            &format!(
+                "MSET too many entries: {} (max: {})",
+                req.entries.len(),
+                MAX_MSET_ENTRIES
+            ),
+        );
     }
 
     // Per-key ACL check
-    if ctx.acl.is_enabled() {
-        if let Some(ref username) = session.authenticated_user {
-            for entry in &req.entries {
-                if !ctx.acl.authorize(username, &Command::Set, Some(&entry.key)) {
-                    return make_error_response(
-                        corr_id,
-                        ResponseCode::PermissionDenied,
-                        &format!("access denied for key '{}'", entry.key),
-                    );
-                }
+    if ctx.acl.is_enabled()
+        && let Some(ref username) = session.authenticated_user
+    {
+        for entry in &req.entries {
+            if !ctx.acl.authorize(username, &Command::Set, Some(&entry.key)) {
+                return make_error_response(
+                    corr_id,
+                    ResponseCode::PermissionDenied,
+                    &format!("access denied for key '{}'", entry.key),
+                );
             }
         }
     }
 
     // Estimate total batch memory cost
-    let estimated_bytes: u64 = req.entries.iter()
-        .map(|e| e.value.len() as u64 + 128)
-        .sum();
+    let estimated_bytes: u64 = req.entries.iter().map(|e| e.value.len() as u64 + 128).sum();
     if let Some(err) = check_memory_pressure(engine, corr_id, estimated_bytes).await {
         return err;
     }
@@ -159,19 +203,23 @@ pub(super) async fn dispatch_mset(
             let ms = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap_or_default()
-                .as_millis() as u64 + s * 1000;
+                .as_millis() as u64
+                + s * 1000;
             HLCTimestamp::from_u64(ms)
         });
         engine.append_wal(shard_id, &key, Some(&value), ts_now, expires_at);
 
         // Write-through to disk tier
         if let Some(ref dt) = ctx.disk_tier {
-            let expires_at_ms = sanitized_ttl.map(|s| {
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .unwrap_or_default()
-                    .as_millis() as u64 + s * 1000
-            }).unwrap_or(0);
+            let expires_at_ms = sanitized_ttl
+                .map(|s| {
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or_default()
+                        .as_millis() as u64
+                        + s * 1000
+                })
+                .unwrap_or(0);
             if let Err(e) = dt.put(entry.key.as_bytes(), &entry.value, expires_at_ms) {
                 warn!(corr_id, key = %entry.key, error = %e, "MSET disk tier write-through failed");
             }
@@ -188,7 +236,8 @@ pub(super) async fn dispatch_mset(
             sanitized_ttl,
             false,
         )
-        .await {
+        .await
+        {
             return err;
         }
 

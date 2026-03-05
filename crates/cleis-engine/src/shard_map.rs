@@ -86,13 +86,7 @@ impl ShardMap {
     ) -> Self {
         let mut assignments = HashMap::new();
         for (shard_id, (primary, replicas)) in assignments_map {
-            assignments.insert(
-                shard_id,
-                ShardAssignment {
-                    primary,
-                    replicas,
-                },
-            );
+            assignments.insert(shard_id, ShardAssignment { primary, replicas });
         }
         // Fill any unassigned shards with local_node as primary
         for i in 0..shard_count {

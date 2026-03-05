@@ -14,8 +14,10 @@ target/
 # Cargo build configuration (container uses its own CPU-generic flags)
 .cargo/
 
-# Claude Code AI assistant files
+# AI assistant files
 .claude/
+.gemini/
+.cursor/
 CLAUDE.md
 
 # Docker configuration files (not needed inside the build)
@@ -26,11 +28,19 @@ Dockerfile.*
 docker-bake.hcl
 .dockerignore
 
-# Documentation (not needed in the production image)
+# Documentation and assets (not needed in the production image)
 docs/
+assets/
 
-# .NET client libraries (not needed in the server image)
+# Client libraries (not needed in the server image)
 clients/
+
+# Test suites and fuzz targets (not needed in production)
+tests/
+fuzz/
+
+# Runtime data
+data/
 
 # Editor and IDE files
 *.swp

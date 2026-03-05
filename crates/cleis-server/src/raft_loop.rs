@@ -5,15 +5,13 @@
 //! are all handled here. Data writes never go through Raft.
 
 use crate::migration::MigrationController;
+use cleis_admin::proto::cluster_v1::{
+    AppendEntriesRequest, AppendEntriesResponse, InstallSnapshotRequest, InstallSnapshotResponse,
+    VoteRequest, VoteResponse, cluster_internal_client::ClusterInternalClient,
+};
 use cleis_core::{NodeId, ShardId};
 use cleis_engine::shard_map::ShardMap;
-use cleis_raft::{
-    ClusterLogEntry, ClusterStateMachine, LogEntry, RaftNode, RaftRole,
-};
-use cleis_proto::cluster_v1::{
-    cluster_internal_client::ClusterInternalClient, AppendEntriesRequest, AppendEntriesResponse,
-    InstallSnapshotRequest, InstallSnapshotResponse, VoteRequest, VoteResponse,
-};
+use cleis_raft::{ClusterLogEntry, ClusterStateMachine, LogEntry, RaftNode, RaftRole};
 use rand::Rng;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -39,8 +37,8 @@ struct PeerEndpoint {
 
 impl PeerEndpoint {
     fn new(node_id: NodeId, addr: &str) -> Self {
-        let endpoint = Endpoint::from_shared(format!("http://{}", addr))
-            .expect("valid endpoint URL");
+        let endpoint =
+            Endpoint::from_shared(format!("http://{}", addr)).expect("valid endpoint URL");
         PeerEndpoint {
             node_id,
             endpoint,
@@ -361,7 +359,8 @@ impl RaftLoop {
                                         warn!(
                                             shard = sid.0,
                                             target = target_node.0,
-                                            "Shard drain failed: {}", e
+                                            "Shard drain failed: {}",
+                                            e
                                         );
                                     }
                                 });
@@ -376,10 +375,7 @@ impl RaftLoop {
     // ── Public API for gRPC handlers ───────────────────────────────────
 
     /// Handle an AppendEntries RPC from a peer (called by gRPC service).
-    pub async fn handle_append_entries(
-        &self,
-        req: AppendEntriesRequest,
-    ) -> AppendEntriesResponse {
+    pub async fn handle_append_entries(&self, req: AppendEntriesRequest) -> AppendEntriesResponse {
         let entries: Vec<LogEntry> = req
             .entries
             .iter()

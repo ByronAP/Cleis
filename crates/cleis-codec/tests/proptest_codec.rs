@@ -8,13 +8,7 @@ use cleis_codec::{Command, Frame, FrameCodec, FrameFlags, ResponseCode};
 use proptest::prelude::*;
 use tokio_util::codec::{Decoder, Encoder};
 
-/// Strategy for generating valid FrameFlags combinations.
-fn arb_flags() -> impl Strategy<Value = FrameFlags> {
-    prop::bits::u8::ANY.prop_map(|bits| {
-        // Mask to only valid flag bits (STREAM=1, COMPRESS=2, TXN=4, LAST=8, SYNC_ACK=16)
-        FrameFlags::from_bits_truncate(bits)
-    })
-}
+
 
 /// Strategy for generating random payloads (0..256 bytes).
 fn arb_payload() -> impl Strategy<Value = Vec<u8>> {
@@ -25,10 +19,10 @@ fn arb_payload() -> impl Strategy<Value = Vec<u8>> {
 fn all_command_codes() -> Vec<u16> {
     vec![
         0x0001, 0x0002, 0x0003, 0x0004, // Get, Set, Delete, Exists
-        0x0010, 0x0011,                   // MGet, MSet
+        0x0010, 0x0011, // MGet, MSet
         0x0020, 0x0021, 0x0022, 0x0023, 0x0024, 0x0025, 0x0026, // Txn*
-        0x0030, 0x0031, 0x0032,           // Query, Subscribe, Unsubscribe
-        0x00F0, 0x00F1, 0x00F2, 0x00F3,   // Ping, Info, Auth, ClusterInfo
+        0x0030, 0x0031, 0x0032, // Query, Subscribe, Unsubscribe
+        0x00F0, 0x00F1, 0x00F2, 0x00F3, // Ping, Info, Auth, ClusterInfo
     ]
 }
 
@@ -36,9 +30,9 @@ fn all_command_codes() -> Vec<u16> {
 fn all_response_codes() -> Vec<u16> {
     vec![
         0x0000, 0x0001, 0x0002, 0x0003, 0x0004, // Ok..AlreadyExists
-        0x0010, 0x0011, 0x0012,                   // Auth*
-        0x0020, 0x0021,                           // BadRequest, SyntaxError
-        0x00FE, 0x00FF,                           // ServerBusy, InternalError
+        0x0010, 0x0011, 0x0012, // Auth*
+        0x0020, 0x0021, // BadRequest, SyntaxError
+        0x00FE, 0x00FF, // ServerBusy, InternalError
     ]
 }
 

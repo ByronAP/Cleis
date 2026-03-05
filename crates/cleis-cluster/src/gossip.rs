@@ -111,22 +111,23 @@ impl SwimGossip {
     /// Mark a member as suspect if the incarnation matches.
     /// Stale incarnation numbers are rejected to prevent outdated suspicion.
     pub fn mark_suspect(&mut self, node_id: NodeId, incarnation: u64) {
-        if let Some(member) = self.members.get_mut(&node_id) {
-            if incarnation >= member.incarnation && member.state == SwimState::Alive {
-                member.state = SwimState::Suspect;
-                member.incarnation = incarnation;
-            }
+        if let Some(member) = self.members.get_mut(&node_id)
+            && incarnation >= member.incarnation
+            && member.state == SwimState::Alive
+        {
+            member.state = SwimState::Suspect;
+            member.incarnation = incarnation;
         }
     }
 
     /// Confirm a member as dead if the incarnation matches.
     /// Stale incarnation numbers are rejected.
     pub fn confirm_dead(&mut self, node_id: NodeId, incarnation: u64) {
-        if let Some(member) = self.members.get_mut(&node_id) {
-            if incarnation >= member.incarnation {
-                member.state = SwimState::Dead;
-                member.incarnation = incarnation;
-            }
+        if let Some(member) = self.members.get_mut(&node_id)
+            && incarnation >= member.incarnation
+        {
+            member.state = SwimState::Dead;
+            member.incarnation = incarnation;
         }
     }
 

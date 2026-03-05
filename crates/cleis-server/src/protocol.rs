@@ -1,6 +1,6 @@
 //! Wire protocol request and response types for the CleisBin protocol.
 //!
-//! These types are serialized to/from MessagePack and transmitted in [`Frame`]
+//! These types are serialized to/from MessagePack and transmitted in `Frame`
 //! payloads. They are public for use by integration tests and client SDKs.
 
 use serde::{Deserialize, Serialize};
@@ -46,7 +46,11 @@ pub struct MGetRequest {
 #[derive(Serialize, Deserialize)]
 pub struct MGetValueEntry {
     pub found: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none", with = "option_serde_bytes")]
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "option_serde_bytes"
+    )]
     pub value: Option<Vec<u8>>,
     #[serde(default)]
     pub version_ts: u64,

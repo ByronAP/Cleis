@@ -91,10 +91,7 @@ pub enum SyncMessage {
         password: String,
     },
     /// Response to an Authenticate message.
-    AuthResponse {
-        success: bool,
-        message: String,
-    },
+    AuthResponse { success: bool, message: String },
 }
 
 /// A write intent in a 2PC Prepare message.

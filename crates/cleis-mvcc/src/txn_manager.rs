@@ -209,10 +209,7 @@ impl TransactionManager {
     ///
     /// Used by the dispatch layer to capture committed writes for WAL persistence.
     /// Must be called **before** `commit()`, which consumes the buffer via `std::mem::take`.
-    pub fn snapshot_write_set(
-        &self,
-        txn_id: TxnId,
-    ) -> Result<Vec<(Key, WriteIntent)>, TxnError> {
+    pub fn snapshot_write_set(&self, txn_id: TxnId) -> Result<Vec<(Key, WriteIntent)>, TxnError> {
         let guard = self.active_txns.pin();
         let txn_lock = guard
             .get(&txn_id.as_u64())
@@ -221,7 +218,11 @@ impl TransactionManager {
         if txn.state != TxnState::Active {
             return Err(TxnError::AlreadyCommitted(txn_id));
         }
-        Ok(txn.write_buffer.iter().map(|(k, v)| (k.clone(), v.clone())).collect())
+        Ok(txn
+            .write_buffer
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect())
     }
 }
 

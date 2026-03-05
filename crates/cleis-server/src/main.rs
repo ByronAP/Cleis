@@ -77,13 +77,19 @@ fn auto_detect_threads() -> usize {
             let capped = std::cmp::min(num_cpus, mem_based);
             tracing::info!(
                 "Auto-detected {} worker threads (cgroup: {} MB, {} CPUs visible)",
-                capped, mb, num_cpus,
+                capped,
+                mb,
+                num_cpus,
             );
             capped
         }
         None => {
             // Not in a container: use all CPUs
-            tracing::info!("Auto-detected {} worker threads ({} CPUs)", num_cpus, num_cpus);
+            tracing::info!(
+                "Auto-detected {} worker threads ({} CPUs)",
+                num_cpus,
+                num_cpus
+            );
             num_cpus
         }
     }
@@ -94,19 +100,19 @@ fn read_cgroup_limit_mb() -> Option<usize> {
     // cgroup v2
     if let Ok(s) = std::fs::read_to_string("/sys/fs/cgroup/memory.max") {
         let s = s.trim();
-        if s != "max" {
-            if let Ok(bytes) = s.parse::<u64>() {
-                return Some((bytes / (1024 * 1024)) as usize);
-            }
+        if s != "max"
+            && let Ok(bytes) = s.parse::<u64>()
+        {
+            return Some((bytes / (1024 * 1024)) as usize);
         }
     }
     // cgroup v1
-    if let Ok(s) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.limit_in_bytes") {
-        if let Ok(bytes) = s.trim().parse::<u64>() {
-            // v1 reports a very large number when unlimited
-            if bytes < 1 << 50 {
-                return Some((bytes / (1024 * 1024)) as usize);
-            }
+    if let Ok(s) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.limit_in_bytes")
+        && let Ok(bytes) = s.trim().parse::<u64>()
+    {
+        // v1 reports a very large number when unlimited
+        if bytes < 1 << 50 {
+            return Some((bytes / (1024 * 1024)) as usize);
         }
     }
     None

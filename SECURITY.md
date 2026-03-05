@@ -11,7 +11,7 @@
 If you discover a security vulnerability in Cleis, please report it responsibly:
 
 1. **Do not** open a public GitHub issue for security vulnerabilities
-2. Email the maintainers with a detailed description of the vulnerability
+2. Use [GitHub's private vulnerability reporting](https://github.com/byronap/cleis/security/advisories/new) to submit a report
 3. Include steps to reproduce, if possible
 4. Allow reasonable time for the issue to be addressed before public disclosure
 

@@ -1,11 +1,11 @@
 use super::*;
-use std::sync::Arc;
+use crate::Session;
 use bytes::Bytes;
 use cleis_codec::{Command, Frame, FrameFlags, ResponseCode};
 use cleis_core::{HLCTimestamp, Key, Value};
 use cleis_engine::Engine;
+use std::sync::Arc;
 use tracing::warn;
-use crate::Session;
 
 // ===== Transaction operation handlers =====
 
@@ -31,18 +31,23 @@ pub(super) async fn dispatch_txn_begin(
     // Never trust the client: treat 0 as "use server default", clamp to [1s, 5min].
     const MIN_TXN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(1);
     const MAX_TXN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(300);
-    let timeout = req.timeout_ms
-        .filter(|&ms| ms > 0)
-        .map(|ms| {
-            let dur = std::time::Duration::from_millis(ms);
-            let clamped = dur.clamp(MIN_TXN_TIMEOUT, MAX_TXN_TIMEOUT);
-            if clamped != dur {
-                warn!(requested_ms = ms, clamped_ms = clamped.as_millis() as u64, "invalid param received from client: txn timeout_ms out of range, clamped");
-            }
-            clamped
-        });
+    let timeout = req.timeout_ms.filter(|&ms| ms > 0).map(|ms| {
+        let dur = std::time::Duration::from_millis(ms);
+        let clamped = dur.clamp(MIN_TXN_TIMEOUT, MAX_TXN_TIMEOUT);
+        if clamped != dur {
+            warn!(
+                requested_ms = ms,
+                clamped_ms = clamped.as_millis() as u64,
+                "invalid param received from client: txn timeout_ms out of range, clamped"
+            );
+        }
+        clamped
+    });
     if req.timeout_ms == Some(0) {
-        warn!(corr_id, "invalid param received from client: txn timeout_ms=0 treated as server default");
+        warn!(
+            corr_id,
+            "invalid param received from client: txn timeout_ms=0 treated as server default"
+        );
     }
     let txn_id = engine.txn_mgr.begin(timeout);
     session.active_txn = Some(txn_id);
@@ -72,7 +77,7 @@ pub(super) async fn dispatch_txn_get(
     let key = Key::parse(&req.key);
     match engine.route(&key).txn_get(txn_id, key).await {
         Ok(Some(value)) => {
-            let payload = value_to_raw_bytes(&*value);
+            let payload = value_to_raw_bytes(&value);
             Frame {
                 correlation_id: corr_id,
                 flags: FrameFlags::empty(),
@@ -115,12 +120,25 @@ pub(super) async fn dispatch_txn_set(
     if let Some(err) = validate_value_size(engine, &req.value, corr_id) {
         return err;
     }
-    
+
     // Safety check: ensure the transaction doesn't grow unbounded
     let op_count = engine.txn_mgr.len(txn_id);
     if op_count >= MAX_TXN_OPS {
-        warn!(corr_id, txn_id = txn_id.as_u64(), op_count, max = MAX_TXN_OPS, "transaction write buffer exceeded limit");
-        return make_error_response(corr_id, ResponseCode::BadRequest, &format!("transaction write buffer exceeded limit of {} operations", MAX_TXN_OPS));
+        warn!(
+            corr_id,
+            txn_id = txn_id.as_u64(),
+            op_count,
+            max = MAX_TXN_OPS,
+            "transaction write buffer exceeded limit"
+        );
+        return make_error_response(
+            corr_id,
+            ResponseCode::BadRequest,
+            &format!(
+                "transaction write buffer exceeded limit of {} operations",
+                MAX_TXN_OPS
+            ),
+        );
     }
 
     let estimated_bytes = req.value.len() as u64 + 128;
@@ -168,14 +186,27 @@ pub(super) async fn dispatch_txn_delete(
         Err(f) => return f,
     };
     let key = Key::parse(&req.key);
-    
+
     // Safety check: ensure the transaction doesn't grow unbounded
     let op_count = engine.txn_mgr.len(txn_id);
     if op_count >= MAX_TXN_OPS {
-        warn!(corr_id, txn_id = txn_id.as_u64(), op_count, max = MAX_TXN_OPS, "transaction write buffer exceeded limit");
-        return make_error_response(corr_id, ResponseCode::BadRequest, &format!("transaction write buffer exceeded limit of {} operations", MAX_TXN_OPS));
+        warn!(
+            corr_id,
+            txn_id = txn_id.as_u64(),
+            op_count,
+            max = MAX_TXN_OPS,
+            "transaction write buffer exceeded limit"
+        );
+        return make_error_response(
+            corr_id,
+            ResponseCode::BadRequest,
+            &format!(
+                "transaction write buffer exceeded limit of {} operations",
+                MAX_TXN_OPS
+            ),
+        );
     }
-    
+
     match engine.route(&key).txn_delete(txn_id, key).await {
         Ok(deleted) => {
             let resp = DeleteResponse { deleted };
@@ -188,7 +219,12 @@ pub(super) async fn dispatch_txn_delete(
     }
 }
 
-pub(super) async fn dispatch_txn_commit(engine: &Engine, corr_id: u64, session: &mut Session, ctx: &DispatchContext) -> Frame {
+pub(super) async fn dispatch_txn_commit(
+    engine: &Engine,
+    corr_id: u64,
+    session: &mut Session,
+    ctx: &DispatchContext,
+) -> Frame {
     let txn_id = match session.active_txn.take() {
         Some(id) => id,
         None => {
@@ -197,7 +233,10 @@ pub(super) async fn dispatch_txn_commit(engine: &Engine, corr_id: u64, session: 
     };
 
     // Snapshot the write set before commit consumes it (for WAL)
-    let write_set = engine.txn_mgr.snapshot_write_set(txn_id).unwrap_or_default();
+    let write_set = engine
+        .txn_mgr
+        .snapshot_write_set(txn_id)
+        .unwrap_or_default();
 
     // Commit routes to any shard — the TransactionManager is global
     match engine
@@ -292,7 +331,9 @@ pub(super) async fn dispatch_txn_exec(
     }
 
     // Estimate total batch memory for all SET operations
-    let estimated_bytes: u64 = req.ops.iter()
+    let estimated_bytes: u64 = req
+        .ops
+        .iter()
         .filter(|op| op.op == "set")
         .map(|op| op.value.as_ref().map_or(0, |v| v.len() as u64) + 128)
         .sum::<u64>()
@@ -302,17 +343,21 @@ pub(super) async fn dispatch_txn_exec(
     }
 
     // Per-key ACL check for all operations in the batch
-    if ctx.acl.is_enabled() {
-        if let Some(ref username) = session.authenticated_user {
-            for op in &req.ops {
-                let cmd = if op.op == "set" { &Command::Set } else { &Command::Delete };
-                if !ctx.acl.authorize(username, cmd, Some(&op.key)) {
-                    return make_error_response(
-                        corr_id,
-                        ResponseCode::PermissionDenied,
-                        &format!("access denied for key '{}'", op.key),
-                    );
-                }
+    if ctx.acl.is_enabled()
+        && let Some(ref username) = session.authenticated_user
+    {
+        for op in &req.ops {
+            let cmd = if op.op == "set" {
+                &Command::Set
+            } else {
+                &Command::Delete
+            };
+            if !ctx.acl.authorize(username, cmd, Some(&op.key)) {
+                return make_error_response(
+                    corr_id,
+                    ResponseCode::PermissionDenied,
+                    &format!("access denied for key '{}'", op.key),
+                );
             }
         }
     }
@@ -479,12 +524,13 @@ pub(super) async fn dispatch_txn_exec(
                         Ok(v) => v,
                         Err(_) => Value::Bytes(Bytes::from(raw_val.clone())),
                     };
-                    let expires_at = sanitize_ttl(op.ttl_seconds, engine.default_ttl_seconds)
-                        .map(|s| {
+                    let expires_at =
+                        sanitize_ttl(op.ttl_seconds, engine.default_ttl_seconds).map(|s| {
                             let ms = std::time::SystemTime::now()
                                 .duration_since(std::time::UNIX_EPOCH)
                                 .unwrap_or_default()
-                                .as_millis() as u64 + s * 1000;
+                                .as_millis() as u64
+                                + s * 1000;
                             HLCTimestamp::from_u64(ms)
                         });
                     engine.append_wal(shard.id, &key, Some(&value), commit_ts, expires_at);
@@ -501,13 +547,17 @@ pub(super) async fn dispatch_txn_exec(
                     }
                     if op.op == "set" {
                         if let Some(ref raw_val) = op.value {
-                            let expires_at_ms = sanitize_ttl(op.ttl_seconds, engine.default_ttl_seconds)
-                                .map(|s| {
-                                    std::time::SystemTime::now()
-                                        .duration_since(std::time::UNIX_EPOCH)
-                                        .unwrap_or_default()
-                                        .as_millis() as u64 + s * 1000
-                                }).unwrap_or(0);
+                            let expires_at_ms =
+                                sanitize_ttl(op.ttl_seconds, engine.default_ttl_seconds)
+                                    .map(|s| {
+                                        std::time::SystemTime::now()
+                                            .duration_since(std::time::UNIX_EPOCH)
+                                            .unwrap_or_default()
+                                            .as_millis()
+                                            as u64
+                                            + s * 1000
+                                    })
+                                    .unwrap_or(0);
                             if let Err(e) = dt.put(op.key.as_bytes(), raw_val, expires_at_ms) {
                                 warn!(corr_id, key = %op.key, error = %e, "TXN_EXEC disk tier write failed");
                             }
@@ -529,7 +579,12 @@ pub(super) async fn dispatch_txn_exec(
                         Ok(v) => v,
                         Err(_) => Value::Bytes(Bytes::from(raw_val.clone())),
                     };
-                    super::crud::notify_live_query(ctx, &key, Some(Arc::new(value)), commit_ts.as_u64());
+                    super::crud::notify_live_query(
+                        ctx,
+                        &key,
+                        Some(Arc::new(value)),
+                        commit_ts.as_u64(),
+                    );
                 } else if op.op == "delete" {
                     super::crud::notify_live_query(ctx, &key, None, commit_ts.as_u64());
                 }

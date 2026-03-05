@@ -1,6 +1,6 @@
-use criterion::{criterion_group, criterion_main, Criterion, BenchmarkId};
 use cleis_core::{Key, Value};
 use cleis_engine::{Engine, engine::EngineConfig};
+use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use std::sync::Arc;
 
 fn make_engine() -> Engine {
@@ -73,7 +73,8 @@ fn bench_channel_set(c: &mut Criterion) {
         b.iter(|| {
             let key = Key::parse(&format!("bench:key:{i}"));
             let value = Arc::new(Value::Bytes(bytes::Bytes::from_static(b"hello")));
-            rt.block_on(engine.route(&key).set(key, value, None)).unwrap();
+            rt.block_on(engine.route(&key).set(key, value, None))
+                .unwrap();
             i += 1;
         });
     });

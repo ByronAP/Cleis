@@ -93,7 +93,7 @@ pub struct Shard {
 }
 
 impl Shard {
-    #[allow(clippy::type_complexity)]
+    #[allow(clippy::type_complexity, clippy::too_many_arguments)]
     pub fn new_shared(
         id: ShardId,
         clock: Arc<AtomicU64>,

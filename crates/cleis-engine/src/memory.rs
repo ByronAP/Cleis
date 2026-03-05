@@ -10,8 +10,8 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 
-use cleis_core::Key;
 use crate::message::{ShardHandle, ShardMessage};
+use cleis_core::Key;
 
 /// Memory tracking and eviction policy.
 pub struct MemoryManager {
@@ -152,14 +152,14 @@ fn read_cgroup_available() -> Option<(u64, u64)> {
     // --- cgroup v2 (modern Docker, Kubernetes) ---
     if let Ok(max_content) = std::fs::read_to_string("/sys/fs/cgroup/memory.max") {
         let trimmed = max_content.trim();
-        if trimmed != "max" {
-            if let Ok(limit) = trimmed.parse::<u64>() {
-                let current = std::fs::read_to_string("/sys/fs/cgroup/memory.current")
-                    .ok()
-                    .and_then(|s| s.trim().parse::<u64>().ok())
-                    .unwrap_or(0);
-                return Some((limit, limit.saturating_sub(current)));
-            }
+        if trimmed != "max"
+            && let Ok(limit) = trimmed.parse::<u64>()
+        {
+            let current = std::fs::read_to_string("/sys/fs/cgroup/memory.current")
+                .ok()
+                .and_then(|s| s.trim().parse::<u64>().ok())
+                .unwrap_or(0);
+            return Some((limit, limit.saturating_sub(current)));
         }
     }
 
@@ -195,19 +195,18 @@ fn read_cgroup_limit() -> u64 {
     // cgroup v2
     if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory.max") {
         let trimmed = content.trim();
-        if trimmed != "max" {
-            if let Ok(limit) = trimmed.parse::<u64>() {
-                return limit;
-            }
+        if trimmed != "max"
+            && let Ok(limit) = trimmed.parse::<u64>()
+        {
+            return limit;
         }
     }
     // cgroup v1
-    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.limit_in_bytes") {
-        if let Ok(limit) = content.trim().parse::<u64>() {
-            if limit < (1u64 << 62) {
-                return limit;
-            }
-        }
+    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.limit_in_bytes")
+        && let Ok(limit) = content.trim().parse::<u64>()
+        && limit < (1u64 << 62)
+    {
+        return limit;
     }
     0
 }
@@ -231,33 +230,33 @@ fn read_live_cgroup_usage() -> Option<u64> {
     // cgroup v2: prefer anonymous RSS from memory.stat
     if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory.stat") {
         for line in content.lines() {
-            if let Some(val) = line.strip_prefix("anon ") {
-                if let Ok(anon_bytes) = val.trim().parse::<u64>() {
-                    return Some(anon_bytes);
-                }
+            if let Some(val) = line.strip_prefix("anon ")
+                && let Ok(anon_bytes) = val.trim().parse::<u64>()
+            {
+                return Some(anon_bytes);
             }
         }
     }
     // cgroup v1: try for rss from memory.stat
     if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.stat") {
         for line in content.lines() {
-            if let Some(val) = line.strip_prefix("total_rss ") {
-                if let Ok(rss) = val.trim().parse::<u64>() {
-                    return Some(rss);
-                }
+            if let Some(val) = line.strip_prefix("total_rss ")
+                && let Ok(rss) = val.trim().parse::<u64>()
+            {
+                return Some(rss);
             }
         }
     }
     // Fallback: total usage (includes page cache)
-    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory.current") {
-        if let Ok(usage) = content.trim().parse::<u64>() {
-            return Some(usage);
-        }
+    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory.current")
+        && let Ok(usage) = content.trim().parse::<u64>()
+    {
+        return Some(usage);
     }
-    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.usage_in_bytes") {
-        if let Ok(usage) = content.trim().parse::<u64>() {
-            return Some(usage);
-        }
+    if let Ok(content) = std::fs::read_to_string("/sys/fs/cgroup/memory/memory.usage_in_bytes")
+        && let Ok(usage) = content.trim().parse::<u64>()
+    {
+        return Some(usage);
     }
     None
 }
@@ -296,7 +295,8 @@ impl MemoryManager {
                 let budget_mb = budget / (1024 * 1024);
                 tracing::info!(
                     "max_memory not set — container cgroup {} MB detected, using {} MB (75%) as data budget",
-                    cg_mb, budget_mb
+                    cg_mb,
+                    budget_mb
                 );
                 (budget, true)
             } else {
@@ -411,12 +411,16 @@ impl MemoryManager {
             return true;
         }
         let prev = self.used_memory.fetch_add(bytes, Ordering::AcqRel);
-        let new_total = prev.saturating_add(bytes).saturating_add(self.txn_buffer_used());
+        let new_total = prev
+            .saturating_add(bytes)
+            .saturating_add(self.txn_buffer_used());
         if new_total > self.max_memory {
             // Over limit — roll back the reservation
-            let _ = self.used_memory.fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
-                Some(v.saturating_sub(bytes))
-            });
+            let _ = self
+                .used_memory
+                .fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
+                    Some(v.saturating_sub(bytes))
+                });
             false
         } else {
             true
@@ -427,9 +431,11 @@ impl MemoryManager {
     /// write was ultimately rejected or the dispatch layer decided not
     /// to proceed.
     pub fn release_reservation(&self, bytes: u64) {
-        let _ = self.used_memory.fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
-            Some(v.saturating_sub(bytes))
-        });
+        let _ = self
+            .used_memory
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |v| {
+                Some(v.saturating_sub(bytes))
+            });
     }
 
     /// After a write completes, adjust the reservation to match the actual
@@ -441,11 +447,14 @@ impl MemoryManager {
     /// `actual` is the real memory used by the write.
     pub fn adjust_reservation(&self, reserved: u64, actual: u64) {
         if actual > reserved {
-            self.used_memory.fetch_add(actual - reserved, Ordering::Relaxed);
+            self.used_memory
+                .fetch_add(actual - reserved, Ordering::Relaxed);
         } else if reserved > actual {
-            let _ = self.used_memory.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| {
-                Some(v.saturating_sub(reserved - actual))
-            });
+            let _ = self
+                .used_memory
+                .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| {
+                    Some(v.saturating_sub(reserved - actual))
+                });
         }
     }
 
@@ -456,9 +465,11 @@ impl MemoryManager {
 
     /// Subtract from memory usage tracking.
     pub fn track_free(&self, bytes: u64) {
-        let _ = self.used_memory.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| {
-            Some(v.saturating_sub(bytes))
-        });
+        let _ = self
+            .used_memory
+            .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |v| {
+                Some(v.saturating_sub(bytes))
+            });
     }
 
     /// Current data store memory usage (excludes txn buffers).
@@ -640,8 +651,14 @@ impl MemoryManager {
 
         tracing::info!(
             "MEM_DIAG | tracked: {:.1} MB (data={:.1} txn={:.1}) | max={:.1} MB | cgroup_rss={:.1} MB | cgroup_limit={:.1} MB ({:.0}%) | untracked_gap={:.1} MB",
-            tracked_total_mb, data_mb, txn_mb, max_mb,
-            cgroup_rss_mb, cgroup_limit_mb, pct_of_limit, gap_mb,
+            tracked_total_mb,
+            data_mb,
+            txn_mb,
+            max_mb,
+            cgroup_rss_mb,
+            cgroup_limit_mb,
+            pct_of_limit,
+            gap_mb,
         );
     }
 }
@@ -689,6 +706,9 @@ mod tests {
             mgr.max_memory / (1024 * 1024)
         );
         // Should be reasonable — at least 16 MB (minimum floor)
-        assert!(mgr.max_memory >= 16 * 1024 * 1024, "should be at least 16 MB");
+        assert!(
+            mgr.max_memory >= 16 * 1024 * 1024,
+            "should be at least 16 MB"
+        );
     }
 }

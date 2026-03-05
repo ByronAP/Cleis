@@ -178,7 +178,8 @@ impl ShardHandle {
             Some(chain) => {
                 // Overwrite: get old value size to compute NET memory change
                 let old_head = chain.head();
-                let old_size = std::mem::size_of::<Version>() + VERSION_OVERHEAD
+                let old_size = std::mem::size_of::<Version>()
+                    + VERSION_OVERHEAD
                     + old_head.value.as_ref().map_or(0, |v| v.approx_size());
                 let version = Arc::new(Version {
                     commit_ts: ts,
@@ -190,13 +191,15 @@ impl ShardHandle {
                 chain.prepend(version);
                 // Net memory change: new version minus old version
                 if new_size > old_size {
-                    self.stats
-                        .memory_bytes
-                        .fetch_add((new_size - old_size) as u64, std::sync::atomic::Ordering::Relaxed);
+                    self.stats.memory_bytes.fetch_add(
+                        (new_size - old_size) as u64,
+                        std::sync::atomic::Ordering::Relaxed,
+                    );
                 } else {
-                    self.stats
-                        .memory_bytes
-                        .fetch_sub((old_size - new_size) as u64, std::sync::atomic::Ordering::Relaxed);
+                    self.stats.memory_bytes.fetch_sub(
+                        (old_size - new_size) as u64,
+                        std::sync::atomic::Ordering::Relaxed,
+                    );
                 }
                 // Adjust the global reservation: dispatch reserved new_size, but we freed old_size
                 self.memory_mgr.track_free(old_size as u64);
