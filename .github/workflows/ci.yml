@@ -14,8 +14,26 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '**.txt'
+      - 'LICENSE'
+      - 'docs/**'
+      - 'assets/**'
+      - '.fossa.yml'
+      - '.gitignore'
+      - '.gitattributes'
   pull_request:
     branches: [main, dev]
+    paths-ignore:
+      - '**.md'
+      - '**.txt'
+      - 'LICENSE'
+      - 'docs/**'
+      - 'assets/**'
+      - '.fossa.yml'
+      - '.gitignore'
+      - '.gitattributes'
 
 permissions:
   contents: read
