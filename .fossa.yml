@@ -27,8 +27,10 @@ targets:
 
 paths:
   exclude:
-    # Vendored node_modules (should not be scanned even if present)
-    - clients/typescript/node_modules/
+    # TypeScript client SDK – devDependency `typescript` triggers CC-BY-4.0
+    # false positive.  Exclude the entire directory (not just node_modules)
+    # so FOSSA never discovers the npm project.
+    - clients/typescript/
     # Java Gradle build output (contains javadoc fonts that trigger false positives)
     - clients/java/build/
     # Build artifacts
