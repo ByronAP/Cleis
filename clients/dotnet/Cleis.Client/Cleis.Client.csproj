@@ -12,8 +12,8 @@
     <Authors>Cleis Contributors</Authors>
     <Company>Cleis</Company>
     <Product>Cleis Client SDK</Product>
-    <Description>Official .NET client for the Cleis distributed key-value store. Supports CleisBin (highest performance), gRPC/HTTP2, and gRPC/QUIC (HTTP/3) transports with full command coverage including KV operations, MVCC transactions, CQL queries, and live subscriptions.</Description>
-    <PackageTags>cleis;key-value;database;grpc;quic;distributed;client;sdk</PackageTags>
+    <Description>Official .NET client for the Cleis distributed key-value store. Uses the CleisBin binary protocol for high-performance KV operations, MVCC transactions, CQL queries, and live subscriptions.</Description>
+    <PackageTags>cleis;key-value;database;distributed;client;sdk</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/cleis-db/cleis</PackageProjectUrl>
     <RepositoryUrl>https://github.com/cleis-db/cleis</RepositoryUrl>
@@ -25,18 +25,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Google.Protobuf" Version="3.34.0" />
-    <PackageReference Include="Grpc.Net.Client" Version="2.76.0" />
-    <PackageReference Include="Grpc.Tools" Version="2.78.0">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
     <PackageReference Include="MessagePack" Version="3.1.3" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Protobuf Include="..\..\..\proto\cleis.proto" GrpcServices="Client" Link="Protos\cleis.proto" />
-    <Protobuf Include="..\..\..\proto\admin.proto" GrpcServices="Client" Link="Protos\admin.proto" />
   </ItemGroup>
 
   <ItemGroup>
@@ -44,3 +33,4 @@
   </ItemGroup>
 
 </Project>
+

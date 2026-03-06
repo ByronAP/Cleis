@@ -33,7 +33,7 @@ import urllib.error
 IMAGE = "cleis:slim-test"
 
 # Port allocation: each test gets its own admin port range to avoid conflicts
-# Format: (cleisbin_port, grpc_port, admin_port)
+# Format: (cleisbin_port, admin_port)
 PORT_SETS = {
     "auto":      (17380, 17381, 17382),
     "inline":    (17480, 17481, 17482),
@@ -294,35 +294,6 @@ def test_tcp_port():
         cleanup(name)
 
 
-@test("gRPC port accepts connections")
-def test_grpc_port():
-    """Verify the gRPC port is open and accepting connections."""
-    import socket
-    name = "cleis-slim-grpc"
-    grpc_port = 17881
-    admin = 17882
-    cleanup(name)
-    try:
-        docker("run", "-d", "--name", name,
-               "-p", f"{grpc_port}:6381",
-               "-p", f"{admin}:6382",
-               IMAGE)
-
-        if not wait_for_health(admin):
-            _, logs, _ = docker("logs", "--tail", "30", name)
-            return False, f"Not ready. Logs:\n{logs[:500]}"
-
-        # Try TCP connect to gRPC port
-        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        sock.settimeout(5)
-        try:
-            sock.connect(("127.0.0.1", grpc_port))
-            sock.close()
-            return True, f"gRPC port {grpc_port} accepting connections"
-        except Exception as e:
-            return False, f"gRPC connect failed: {e}"
-    finally:
-        cleanup(name)
 
 
 @test("Container filesystem is minimal (no shell)")

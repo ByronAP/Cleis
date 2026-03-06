@@ -5,14 +5,13 @@ edition = "2024"
 license = "MIT"
 rust-version = "1.85"
 description = "Official Rust client for the Cleis distributed key-value store"
-keywords = ["cleis", "key-value", "database", "grpc", "client"]
+keywords = ["cleis", "key-value", "database", "client"]
 categories = ["database", "network-programming"]
 
 [dependencies]
 # Internal crates — path relative from clients/rust/
 cleis-core = { path = "../../crates/cleis-core" }
 cleis-codec = { path = "../../crates/cleis-codec" }
-cleis-proto = { path = "../../crates/cleis-proto" }
 
 # Async runtime
 tokio = { version = "1", features = ["full"] }
@@ -24,9 +23,6 @@ bytes = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 rmp-serde = "1"
 
-# gRPC client
-tonic = "0.12"
-prost = "0.13"
 
 # TLS
 tokio-rustls = "0.26"

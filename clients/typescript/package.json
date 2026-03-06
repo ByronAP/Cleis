@@ -9,7 +9,6 @@
     "cleis",
     "key-value",
     "database",
-    "grpc",
     "client"
   ],
   "engines": {
@@ -20,9 +19,7 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@msgpack/msgpack": "^3.0.0",
-    "@grpc/grpc-js": "^1.10.0",
-    "@grpc/proto-loader": "^0.7.0"
+    "@msgpack/msgpack": "^3.0.0"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

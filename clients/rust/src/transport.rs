@@ -7,16 +7,6 @@ pub enum Transport {
     /// Highest performance, sub-millisecond latency.
     /// Default port: 6380.
     CleisBin,
-
-    /// gRPC over HTTP/2.
-    /// Universal compatibility, load-balancer friendly.
-    /// Default port: 6381.
-    Grpc,
-
-    /// gRPC over HTTP/3 (QUIC).
-    /// Ideal for WAN, mobile, and connection-migration scenarios.
-    /// Default port: 6381.
-    Quic,
 }
 
 impl Default for Transport {

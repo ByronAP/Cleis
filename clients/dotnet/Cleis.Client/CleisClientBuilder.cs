@@ -10,7 +10,7 @@ public class CleisClientBuilder
 {
     private Uri? _endpoint;
     private bool _useTls = true;
-    private string _transport = "QUIC";
+    private string _transport = "CleisBin";
     private TimeSpan _timeout = TimeSpan.FromSeconds(30);
 
     /// <summary>
@@ -60,26 +60,6 @@ public class CleisClientBuilder
     }
 
     /// <summary>
-    /// Use gRPC over HTTP/2 (universal compatibility, load-balancer friendly).
-    /// Default port: 6381.
-    /// </summary>
-    public CleisClientBuilder UseGrpc()
-    {
-        _transport = "gRPC";
-        return this;
-    }
-
-    /// <summary>
-    /// Use gRPC over HTTP/3 (QUIC transport — ideal for WAN, mobile, connection migration).
-    /// Default port: 6381.
-    /// </summary>
-    public CleisClientBuilder UseQuic()
-    {
-        _transport = "QUIC";
-        return this;
-    }
-
-    /// <summary>
     /// Set the default operation timeout.
     /// </summary>
     public CleisClientBuilder WithTimeout(TimeSpan timeout)
@@ -106,8 +86,4 @@ public class CleisClientBuilder
 
         return new CleisClient(options);
     }
-
-    // Keep the old method name as a compatibility alias.
-    [Obsolete("Use UseGrpc() instead")]
-    public CleisClientBuilder PreferGrpcTransport() => UseGrpc();
 }

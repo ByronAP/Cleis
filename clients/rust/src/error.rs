@@ -53,9 +53,6 @@ pub enum CleisError {
     #[error("msgpack decode error: {0}")]
     MsgpackDecode(String),
 
-    #[error("gRPC error: {0}")]
-    Grpc(#[from] tonic::Status),
-
     #[error("tls error: {0}")]
     Tls(String),
 

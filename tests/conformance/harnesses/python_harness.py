@@ -25,7 +25,7 @@ def execute_test(test_def: dict) -> dict:
     transport_name = test_def["transport"]
     test = test_def["test"]
 
-    transport = Transport.CLEISBIN if transport_name == "cleisbin" else Transport.GRPC
+    transport = Transport.CLEISBIN
 
     start = time.perf_counter()
     client = CleisClient(host=host, port=port, transport=transport)
