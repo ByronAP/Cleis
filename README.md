@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/byronap/cleis/actions/workflows/ci.yml"><img src="https://github.com/byronap/cleis/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://app.fossa.com/projects/git%2Bgithub.com%2FByronAP%2FCleis?ref=badge_shield"><img src="https://app.fossa.com/api/projects/git%2Bgithub.com%2FByronAP%2FCleis.svg?type=shield" alt="FOSSA Status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/rust-1.85%2B-orange.svg" alt="Rust 1.85+">
   <img src="https://img.shields.io/badge/status-pre--release-yellow.svg" alt="Status: Pre-release">
