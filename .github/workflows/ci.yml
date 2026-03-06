@@ -59,6 +59,27 @@ jobs:
       - run: cargo +nightly fmt --all -- --check
 
   # -------------------------------------------------------------------
+  # Maintainability checks (file size limits)
+  # -------------------------------------------------------------------
+  maintainability:
+    name: Maintainability
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check file sizes
+        run: |
+          echo "=== Files approaching review threshold (>800 lines) ==="
+          find crates/ -name '*.rs' -exec awk 'END { if (NR > 800) print NR, FILENAME }' {} \; | sort -rn | head -20 || true
+          echo ""
+          OVERSIZED=$(find crates/ -name '*.rs' -exec awk 'END { if (NR > 1200) print FILENAME }' {} \;)
+          if [ -n "$OVERSIZED" ]; then
+            echo "::error::Files exceeding 1200-line hard limit:"
+            echo "$OVERSIZED"
+            exit 1
+          fi
+          echo "All files within size limits."
+
+  # -------------------------------------------------------------------
   # Clippy lints
   # -------------------------------------------------------------------
   clippy:
