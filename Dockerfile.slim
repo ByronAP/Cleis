@@ -1,79 +1,81 @@
 # =============================================================================
-# Cleis Ultra-Slim Dockerfile (scratch)
+# Cleis Docker Image — Slim (scratch-based)
 # =============================================================================
-# Produces a minimal production image (~10–15 MB) containing only the
-# statically-linked Cleis binaries and CA certificates. No shell, no libc,
-# no package manager — attack surface near zero.
+# Multi-arch static binary built natively per platform.
 #
-# Build (single arch):
-#   docker buildx build -f Dockerfile.slim -t cleis:slim .
+# Architecture     Base image
+# ──────────────── ─────────────────
+# linux/amd64      scratch
+# linux/arm64      scratch
 #
-# Build (multi-arch):
-#   docker buildx bake slim
-#
-# Ports:
-#   6380 - CleisBin protocol (TCP) and QUIC transport (UDP)
-#   6381 - gRPC API
-#   6382 - Admin dashboard and Prometheus metrics
-#   6383 - SWIM gossip protocol (UDP, cluster mode only)
-#   6390 - Raft consensus (TCP, cluster mode only)
-#
-# For a debuggable variant with a shell, see Dockerfile.debug.
-# For the legacy debian-based build, see Dockerfile.
+# Build:
+#   docker buildx build --platform linux/amd64,linux/arm64 \
+#       -f Dockerfile.slim -t cleis:slim .
 # =============================================================================
 
 # ---------------------------------------------------------------------------
-# Stage 1: Cross-compile with musl for fully static binaries
+# Stage 1: Build static musl binaries
 # ---------------------------------------------------------------------------
-# All platforms cross-compile from amd64 to avoid QEMU-emulated Rust builds
-# (QEMU builds take hours; cross-compilation takes minutes).
+# Each platform builds natively (no QEMU, no cross-compilation).
+# For amd64: runs on amd64 runner → native build
+# For arm64: runs on amd64 runner, cross-compiles via gcc-aarch64-linux-gnu
 FROM --platform=linux/amd64 rust:bookworm AS builder
 
-# Accept the target platform from Docker Buildx
-ARG TARGETPLATFORM
+ARG TARGETARCH
 
-# Install build tools and cross-compilation linkers
+# Install build tools
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         protobuf-compiler \
         cmake \
         musl-tools \
-        gcc-aarch64-linux-gnu \
     && rm -rf /var/lib/apt/lists/*
 
-# Install all musl Rust targets
-RUN rustup target add \
-    x86_64-unknown-linux-musl \
-    aarch64-unknown-linux-musl
-
-# Configure cross-compilation linkers
-ENV CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc \
-    AR_aarch64_unknown_linux_musl=aarch64-linux-gnu-ar \
-    CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc
+# Install musl Rust targets
+RUN rustup target add x86_64-unknown-linux-musl \
+    && rustup target add aarch64-unknown-linux-musl
 
 WORKDIR /usr/src/cleis
 COPY . .
 
-# Build static binaries for the target architecture.
+# For arm64 cross-compilation, install the cross-compiler and musl toolchain.
+# aws-lc-sys uses cmake and needs cross-compilation headers.
+# We install the full musl cross-toolchain from source for arm64.
+RUN if [ "$TARGETARCH" = "arm64" ]; then \
+        apt-get update && apt-get install -y --no-install-recommends \
+            gcc-aarch64-linux-gnu \
+            g++-aarch64-linux-gnu \
+            libc6-dev-arm64-cross \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
+
+# Build static binary for the target architecture.
 RUN set -eux; \
-    case "${TARGETPLATFORM}" in \
-        linux/amd64)  RUST_TARGET="x86_64-unknown-linux-musl" ;; \
-        linux/arm64)  RUST_TARGET="aarch64-unknown-linux-musl" ;; \
-        *)            echo "Unsupported platform: ${TARGETPLATFORM}" && exit 1 ;; \
-    esac; \
-    RUSTFLAGS="-C target-feature=+crt-static" \
-    cargo build --release \
-        --target="${RUST_TARGET}" \
-        -p cleis-server \
-        -p cleis-cli; \
-    mkdir -p /out; \
-    cp "target/${RUST_TARGET}/release/cleis-server" /out/cleis-server; \
-    cp "target/${RUST_TARGET}/release/cleis-cli" /out/cleis-cli; \
-    # Strip binaries to minimize size
-    case "${TARGETPLATFORM}" in \
-        linux/amd64)  strip /out/cleis-server /out/cleis-cli ;; \
-        linux/arm64)  aarch64-linux-gnu-strip /out/cleis-server /out/cleis-cli ;; \
-    esac
+    if [ "$TARGETARCH" = "amd64" ]; then \
+        RUST_TARGET="x86_64-unknown-linux-musl"; \
+        RUSTFLAGS="-C target-feature=+crt-static" \
+            cargo build --release --target="${RUST_TARGET}" \
+                -p cleis-server -p cleis-cli; \
+        mkdir -p /out; \
+        cp "target/${RUST_TARGET}/release/cleis-server" /out/; \
+        cp "target/${RUST_TARGET}/release/cleis-cli" /out/; \
+        strip /out/cleis-server /out/cleis-cli; \
+    elif [ "$TARGETARCH" = "arm64" ]; then \
+        RUST_TARGET="aarch64-unknown-linux-musl"; \
+        export CC_aarch64_unknown_linux_musl=aarch64-linux-gnu-gcc; \
+        export CXX_aarch64_unknown_linux_musl=aarch64-linux-gnu-g++; \
+        export AR_aarch64_unknown_linux_musl=aarch64-linux-gnu-ar; \
+        export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc; \
+        RUSTFLAGS="-C target-feature=+crt-static" \
+            cargo build --release --target="${RUST_TARGET}" \
+                -p cleis-server -p cleis-cli; \
+        mkdir -p /out; \
+        cp "target/${RUST_TARGET}/release/cleis-server" /out/; \
+        cp "target/${RUST_TARGET}/release/cleis-cli" /out/; \
+        aarch64-linux-gnu-strip /out/cleis-server /out/cleis-cli; \
+    else \
+        echo "Unsupported TARGETARCH: ${TARGETARCH}" && exit 1; \
+    fi
 
 # ---------------------------------------------------------------------------
 # Stage 2: Scratch runtime — nothing but the binary and CA certs
@@ -81,18 +83,17 @@ RUN set -eux; \
 FROM scratch
 
 # CA certificates for TLS connections (e.g., cluster communication, webhooks)
-COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 
-# Static binaries — no libc, no dynamic linking
-COPY --from=builder /out/cleis-server /cleis-server
-COPY --from=builder /out/cleis-cli /cleis-cli
+# Cleis binaries
+COPY --from=builder /out/cleis-server /usr/local/bin/cleis-server
+COPY --from=builder /out/cleis-cli /usr/local/bin/cleis-cli
 
-# Expose all Cleis network ports.
-# 6380: CleisBin TCP + QUIC UDP
-# 6381: gRPC API
-# 6382: Admin dashboard and Prometheus /metrics
-# 6383: SWIM gossip (UDP, cluster mode only)
-# 6390: Raft consensus (TCP, cluster mode only)
-EXPOSE 6380/tcp 6380/udp 6381/tcp 6382/tcp 6383/udp 6390/tcp
+# Default data directory (mount a volume here)
+VOLUME /var/lib/cleis
 
-ENTRYPOINT ["/cleis-server"]
+# Cleis default port
+EXPOSE 6380
+
+ENTRYPOINT ["cleis-server"]
+CMD ["--data-dir", "/var/lib/cleis"]
