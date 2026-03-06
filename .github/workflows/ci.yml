@@ -1,8 +1,9 @@
 # =============================================================================
 # Cleis CI Pipeline
 # =============================================================================
-# Runs on every push and pull request to main and dev. Validates that the workspace
-# builds, tests pass, clippy is clean, and formatting is correct.
+# Runs on pushes to main and on pull requests targeting main or dev. Validates
+# that the workspace builds, tests pass, clippy is clean, and formatting is
+# correct.
 #
 # Protobuf compilation: tonic-build runs automatically via build.rs in
 # cleis-proto, so protoc must be available in the CI environment.
@@ -12,9 +13,27 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '**.txt'
+      - 'LICENSE'
+      - 'docs/**'
+      - 'assets/**'
+      - '.fossa.yml'
+      - '.gitignore'
+      - '.gitattributes'
   pull_request:
     branches: [main, dev]
+    paths-ignore:
+      - '**.md'
+      - '**.txt'
+      - 'LICENSE'
+      - 'docs/**'
+      - 'assets/**'
+      - '.fossa.yml'
+      - '.gitignore'
+      - '.gitattributes'
 
 permissions:
   contents: read

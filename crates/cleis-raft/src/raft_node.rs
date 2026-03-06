@@ -1,8 +1,11 @@
 //! Core Raft node: persistent state, volatile state, and protocol handlers.
 //!
-//! Implements §5 of the Raft paper (leader election, log replication,
-//! log consistency). This is a pure state machine — no I/O, no timers.
-//! The async event loop in `cleis-server::raft_loop` drives it.
+//! Implements leader election (§5.2), log replication (§5.3), and log
+//! consistency guarantees from the Raft consensus algorithm. This is a
+//! pure state machine — no I/O, no timers. The async event loop in
+//! `cleis-server::raft_loop` drives it.
+//! See: Ongaro & Ousterhout, "In Search of an Understandable Consensus
+//! Algorithm" (2014), sections 5.1–5.4.
 
 use cleis_core::NodeId;
 use serde::{Deserialize, Serialize};
@@ -30,7 +33,8 @@ pub struct LogEntry {
     pub entry: ClusterLogEntry,
 }
 
-/// Core Raft node state (§5 of the Raft paper).
+/// Core Raft node state implementing the persistent and volatile state
+/// described in Figure 2 of the Raft paper (Ongaro & Ousterhout 2014).
 ///
 /// This is a pure state machine: all methods are synchronous and
 /// deterministic. The async event loop calls these methods and
@@ -122,7 +126,8 @@ impl RaftNode {
         self.cluster_size / 2 + 1
     }
 
-    // ── Leader election (§5.2) ─────────────────────────────────────────
+    // ── Leader election (Raft §5.2: candidate increments term, votes for self,
+    //    requests votes from all peers, wins with majority) ───────────────
 
     /// Start an election: increment term, vote for self, become candidate.
     ///
@@ -192,7 +197,10 @@ impl RaftNode {
 
     /// Handle an AppendEntries request from a leader.
     ///
-    /// Implements the receiver rules from the Raft paper §5.3.
+    /// Implements the AppendEntries receiver rules (Raft paper, Figure 2):
+    /// reject if stale term, reject if log doesn't match at prevLogIndex,
+    /// delete conflicting entries, append new entries, and advance commitIndex
+    /// to min(leaderCommit, last new entry). See Ongaro & Ousterhout 2014, §5.3.
     pub fn handle_append_entries(
         &mut self,
         leader_term: u64,
@@ -261,9 +269,14 @@ impl RaftNode {
         }
     }
 
-    // ── Vote RPC handler (§5.2 + §5.4) ──────────────────────────────
+    // ── Vote RPC handler (§5.2 election + §5.4 safety) ────────────────
 
     /// Handle a RequestVote RPC from a candidate.
+    ///
+    /// Grant vote only if: (1) candidate's term >= ours, (2) we haven't voted
+    /// for someone else this term, and (3) candidate's log is at least as
+    /// up-to-date as ours (last term wins, then last index breaks ties).
+    /// See Ongaro & Ousterhout 2014, §5.2 and §5.4.1.
     pub fn handle_vote(
         &mut self,
         candidate_term: u64,
@@ -285,7 +298,7 @@ impl RaftNode {
         }
 
         // Grant vote if we haven't voted this term (or already voted for this candidate)
-        // AND candidate's log is at least as up-to-date as ours (§5.4.1)
+        // AND candidate's log is at least as up-to-date as ours (election restriction, §5.4.1)
         let can_vote = self.voted_for.is_none() || self.voted_for == Some(candidate_id);
         let log_ok = last_log_term > self.last_log_term()
             || (last_log_term == self.last_log_term() && last_log_index >= self.last_log_index());
@@ -306,9 +319,11 @@ impl RaftNode {
 
     // ── Install Snapshot handler ────────────────────────────────────────
 
-    /// Handle an InstallSnapshot RPC (§7).
+    /// Handle an InstallSnapshot RPC (Raft paper §7: log compaction).
     ///
-    /// Simplified: the full snapshot is in a single message (no chunking).
+    /// When a follower is too far behind, the leader sends its full state
+    /// machine snapshot instead of individual log entries. Simplified: the
+    /// full snapshot is in a single message (no chunking).
     /// Returns the current term so the leader can update itself.
     pub fn handle_install_snapshot(
         &mut self,
@@ -392,7 +407,10 @@ impl RaftNode {
             let median_idx = indices.len() - self.majority();
             let candidate = indices[median_idx];
             if candidate > self.commit_index {
-                // Only commit entries from the current term (§5.4.2)
+                // A leader must not commit entries from previous terms by counting
+                // replicas alone (Figure 8 scenario). Instead, it only advances
+                // commitIndex when a current-term entry is replicated to a majority,
+                // which indirectly commits all prior entries. See §5.4.2.
                 if candidate as usize <= self.log.len()
                     && self.log[candidate as usize - 1].term == self.current_term
                 {

@@ -2,45 +2,34 @@
 
 This document describes the CleisBin binary wire protocol for client SDK developers. Cleis supports two data transports:
 
-1. **QUIC** (recommended, primary) — Default port `6383`. Built-in TLS, multiplexing, and low-latency.
-2. **TCP/TLS** (fallback) — Default port `6380`. Use when QUIC is unavailable (e.g., corporate firewalls blocking UDP).
+1. **TCP/TLS** (primary) — Default port `6380`. TLS is mandatory; plaintext connections are rejected unless a separate `plaintext_port` is configured.
+2. **QUIC** — Default port `6383` (derived from `grpc_port + 2`). Built-in TLS 1.3, multiplexing, and low-latency.
 
-> **Note:** Administrative operations (cluster management, metrics, dashboard) use a separate gRPC API on the admin port (`6382`). See the [Admin gRPC API](#admin-grpc-api) section.
+> **Note:** Administrative and cluster-internal operations use a separate gRPC API on port `6381` (default). See the [Admin & Cluster gRPC](#admin--cluster-grpc) section. The admin HTTP dashboard and Prometheus metrics are served on port `6382`.
 
-All connections **require TLS**. Cleis does not accept unencrypted traffic.
+All client data operations (GET, SET, DELETE, transactions, queries, subscriptions) use the CleisBin protocol exclusively — gRPC is **not** used for data operations.
 
 ---
 
-## Transport: QUIC (Primary)
+## Transport: TCP/TLS (Primary)
 
-QUIC is the **recommended** transport for all Cleis clients. It provides built-in encryption, multiplexed streams, and lower latency than TCP+TLS.
+Connect via TLS-encrypted TCP to the server port (default `6380`). TLS is **mandatory** — the server rejects plaintext connections. If no cert/key files are configured, a self-signed certificate is auto-generated at startup.
 
-- **Default port:** `6383`
+Each TCP connection supports **multiplexed** request-response pairs via `correlation_id`. Clients can pipeline concurrent requests per connection.
+
+---
+
+## Transport: QUIC
+
+QUIC provides built-in encryption, multiplexed streams, and lower latency than TCP+TLS. Use it when UDP is not blocked by the network.
+
+- **Default port:** `6383` (derived from `grpc_port + 2`)
 - **ALPN identifier:** `cleisbin/1`
 - **TLS:** Always enabled (QUIC mandates TLS 1.3). If the server has no configured cert/key, a self-signed certificate is generated at startup.
 - **Multiplexing:** Each QUIC bidirectional stream carries one request-response pair. Open multiple streams for concurrent requests — no `correlation_id` needed.
-- **Max concurrent streams per connection:** 256 (configurable)
 - **Keep-alive interval:** 15 seconds (prevents NAT timeout)
 
 The frame format on each QUIC stream is identical to the CleisBin frame format described below.
-
----
-
-## Transport: TCP/TLS (Legacy)
-
-Connect via TLS-encrypted TCP to the server port (default `6380`). TLS is **mandatory** — the server rejects plaintext connections.
-
-Each TCP connection supports **multiplexed** request-response pairs via `correlation_id`. Clients can pipeline up to 256 concurrent requests per connection (configurable via `max_inflight_per_conn`).
-
-> **Note:** Prefer QUIC over TCP. TCP is retained for environments where UDP is blocked.
-
----
-
-## Admin gRPC API
-
-Cleis exposes an administrative gRPC API on the admin port (`6382` by default) for cluster management, monitoring, and operational tasks. Data operations use CleisBin exclusively via TCP/TLS or QUIC.
-
-See the [Admin gRPC details](#admin-grpc-api-1) below.
 
 ---
 
@@ -53,7 +42,7 @@ Every message (request and response) uses a fixed **20-byte header** followed by
 ```
 Offset  Size  Field            Description
 ──────  ────  ─────            ───────────
- 0      2     Magic            0xC1 0xE1 (always)
+ 0      2     Magic            0xC1 0xE1 (little-endian)
  2      1     Version          0x01
  3      1     Flags            Bitfield (see below)
  4      8     Correlation ID   u64 LE — matches request to response
@@ -67,14 +56,15 @@ Offset  Size  Field            Description
 
 | Bit | Constant | Description |
 |---|---|---|
-| `0x01` | `FLAG_STREAM` | Frame is part of a streaming sequence (live queries, replication) |
-| `0x02` | `FLAG_COMPRESS` | Payload is LZ4-frame-compressed after MessagePack encoding |
-| `0x04` | `FLAG_TXN` | 8-byte TxnId is prepended to payload (see below) |
-| `0x08` | `FLAG_LAST` | Final frame in a streaming sequence |
+| `0x01` | `STREAM` | Frame is part of a streaming sequence (live queries, replication) |
+| `0x02` | `COMPRESS` | Payload is LZ4-compressed after MessagePack encoding |
+| `0x04` | `TXN` | 8-byte TxnId is prepended to payload (see below) |
+| `0x08` | `LAST` | Final frame in a streaming sequence |
+| `0x10` | `SYNC_ACK` | Request synchronous replication ack before responding. When set on a write (SET/DELETE/MSET), the server waits for peer quorum confirmation. Without this flag, replication is fire-and-forget regardless of the configured sync tier. |
 
 ### Transaction ID Extension
 
-When `FLAG_TXN` (`0x04`) is set:
+When `TXN` (`0x04`) is set:
 
 ```
 Offset 20-27: TxnId (u64 LE)
@@ -85,11 +75,11 @@ Offset 28+:   MessagePack payload
 
 ### Compression
 
-When `FLAG_COMPRESS` (`0x02`) is set, the MessagePack payload (after any TxnId prefix) is LZ4-frame-compressed. Decompress before decoding MessagePack.
+When `COMPRESS` (`0x02`) is set, the MessagePack payload (after any TxnId prefix) is LZ4-compressed with size prepended. Decompress before decoding MessagePack.
 
 ### Max Payload Size
 
-Default maximum: **64 MB**. Frames exceeding this are rejected with `CodecError::PayloadTooLarge`.
+Default maximum: **64 MiB**. Frames exceeding this are rejected with `PayloadTooLarge`.
 
 ---
 
@@ -116,6 +106,7 @@ Default maximum: **64 MB**. Frames exceeding this are rejected with `CodecError:
 | `0x0023` | `TXN_GET` | `{ key: str }` | `{ value: Value \| null }` |
 | `0x0024` | `TXN_SET` | `{ key: str, value: bytes, ttl_seconds?: u64 }` | `{ ok: bool }` |
 | `0x0025` | `TXN_DELETE` | `{ key: str }` | `{ deleted: bool }` |
+| `0x0026` | `TXN_EXEC` | `{ ops: [...] }` | `{ results: [...] }` |
 
 ### CQL Operations
 
@@ -133,6 +124,10 @@ Default maximum: **64 MB**. Frames exceeding this are rejected with `CodecError:
 | `0x00F1` | `INFO` | `{ section?: str }` | `{ info: Map }` |
 | `0x00F2` | `AUTH` | `{ username: str, password: str }` | `{ ok: bool, token?: str }` |
 | `0x00F3` | `CLUSTER_INFO` | `{}` | `{ nodes: [...], shard_map_version: u64 }` |
+| `0x00F4` | `DBSIZE` | `{}` | `{ count: u64 }` |
+| `0x00F5` | `SLOWLOG` | `{ count?: u64 }` | `{ entries: [...] }` |
+| `0x00F6` | `CONFIG` | `{}` | `{ config: Map }` |
+| `0x00F7` | `FLUSHDB` | `{}` | `{ ok: bool }` |
 
 All payloads are MessagePack-encoded.
 
@@ -178,7 +173,7 @@ Client                         Server
   ←── Ok { commit_ts: 1709123456789 }  ──┤
 ```
 
-All frames between `TXN_BEGIN` and `TXN_COMMIT` should have `FLAG_TXN` set with the `txn_id` in the payload prefix.
+All frames between `TXN_BEGIN` and `TXN_COMMIT` should have the `TXN` flag (0x04) set with the `txn_id` in the payload prefix.
 
 ### Conflict
 
@@ -214,18 +209,18 @@ Transactions auto-abort after their `timeout_ms` (default 30s). The server runs 
 
 ```
 Client                         Server
-  ├── SUBSCRIBE { cql: "SUBSCRIBE TO users YIELD ALL" }  ──→
-  ←── Ok { subscription_id: 7 }                         ──┤
-  │                                                        │
-  ←── STREAM { event: "INSERT", key: "users:dave", ... } ──┤  (FLAG_STREAM set)
-  ←── STREAM { event: "UPDATE", key: "users:alice", ... } ──┤
-  ←── STREAM { event: "DELETE", key: "users:bob" }       ──┤
-  │                                                        │
-  ├── UNSUBSCRIBE { subscription_id: 7 }                 ──→
-  ←── Ok { ok: true }                                    ──┤
+  ├── SUBSCRIBE { cql: "SELECT * FROM users WHERE $.active = true" }  ──→
+  ←── Ok { subscription_id: 7 }                                      ──┤
+  │                                                                     │
+  ←── STREAM { event: "INSERT", key: "users:dave", ... }              ──┤  (STREAM flag set)
+  ←── STREAM { event: "UPDATE", key: "users:alice", ... }             ──┤
+  ←── STREAM { event: "DELETE", key: "users:bob" }                    ──┤
+  │                                                                     │
+  ├── UNSUBSCRIBE { subscription_id: 7 }                              ──→
+  ←── Ok { ok: true }                                                 ──┤
 ```
 
-Stream frames have `FLAG_STREAM` (`0x01`) set. The server sends these unsolicited whenever a matching write commits. If the final frame in a sequence is sent, `FLAG_LAST` (`0x08`) is also set.
+Stream frames have the `STREAM` flag (`0x01`) set. The server sends these unsolicited whenever a matching write commits. If the final frame in a sequence is sent, the `LAST` flag (`0x08`) is also set.
 
 > **Backpressure:** If the client is not reading fast enough, stream events are dropped rather than blocking the write path.
 
@@ -233,7 +228,7 @@ Stream frames have `FLAG_STREAM` (`0x01`) set. The server sends these unsolicite
 
 ## Connection Multiplexing
 
-Each request carries a `correlation_id` (bytes 4-11). The server echoes the same `correlation_id` in the response. Clients can have up to 256 requests in flight simultaneously per connection.
+Each request carries a `correlation_id` (bytes 4-11). The server echoes the same `correlation_id` in the response. Clients can have multiple requests in flight simultaneously per connection.
 
 ```
 Client                            Server
@@ -249,7 +244,7 @@ Client                            Server
 
 ## Authentication Flow
 
-When `[auth]` is enabled in the config, the first frame on a connection must be `AUTH`:
+When authentication is enabled, the first frame on a connection must be `AUTH`:
 
 ```
 Client                         Server
@@ -268,27 +263,20 @@ If a non-AUTH command is sent before authenticating:
 
 ---
 
-## Admin gRPC API
+## Admin & Cluster gRPC
 
-Cleis exposes an administrative gRPC API on the admin port (`6382` by default) for cluster management, monitoring, and operational tasks.
+Cleis exposes gRPC services on port `6381` (default) for:
 
-### Service: `cleis.admin.v1.Admin`
+1. **Admin** — Server monitoring, metrics, slow log, snapshot triggers, index listing
+2. **Cluster** — Internal Raft RPCs (AppendEntries, Vote, InstallSnapshot) and shard migration
 
-```protobuf
-service Admin {
-  rpc NodeInfo(NodeInfoRequest) returns (NodeInfoResponse);
-  rpc ClusterInfo(ClusterInfoRequest) returns (ClusterInfoResponse);
-  rpc ShardMap(ShardMapRequest) returns (ShardMapResponse);
-  rpc SlowLog(SlowLogRequest) returns (SlowLogResponse);
-  rpc TriggerSnapshot(TriggerSnapshotRequest) returns (TriggerSnapshotResponse);
-  rpc IndexList(IndexListRequest) returns (IndexListResponse);
-  rpc IndexBuildProgress(IndexBuildProgressRequest) returns (IndexBuildProgressResponse);
-}
-```
+Data operations (GET, SET, DELETE, queries, transactions, subscriptions) are **not** available over gRPC — they use the CleisBin protocol exclusively (TCP or QUIC).
 
 Full protobuf definitions are in:
 - `proto/admin.proto` — Admin API
 - `proto/cluster.proto` — Internal cluster communication
+
+The admin HTTP server on port `6382` provides a web dashboard, Prometheus `/metrics`, stats API, slow log, and other operational endpoints over HTTP.
 
 ---
 
@@ -297,8 +285,8 @@ Full protobuf definitions are in:
 ### Minimal Flow (Pseudocode)
 
 ```python
-# 1. Connect
-sock = tcp_connect("127.0.0.1", 6380)
+# 1. Connect via TLS
+sock = tls_connect("127.0.0.1", 6380)
 
 # 2. Build a GET request
 payload = msgpack_encode({"key": "mykey"})
@@ -331,6 +319,7 @@ elif code == 0x0001:  # NotFound
 1. **Byte order:** All multi-byte integers are **little-endian**.
 2. **MessagePack:** Use any standard MessagePack library for payload encoding/decoding.
 3. **Correlation IDs:** Assign unique IDs to each request for multiplexing.
-4. **Compression:** If receiving a frame with `FLAG_COMPRESS`, decompress the payload with LZ4 before MessagePack decoding.
-5. **Transaction state:** After `TXN_BEGIN`, set `FLAG_TXN` on all subsequent frames and prepend the 8-byte TxnId to the payload.
-6. **Connection lifecycle:** On disconnect, all active transactions and subscriptions are automatically cleaned up.
+4. **Compression:** If receiving a frame with `COMPRESS`, decompress the payload with LZ4 (size-prepended format) before MessagePack decoding.
+5. **Transaction state:** After `TXN_BEGIN`, set the `TXN` flag on all subsequent frames and prepend the 8-byte TxnId to the payload.
+6. **Sync replication:** Set the `SYNC_ACK` flag on writes that require synchronous quorum acknowledgment.
+7. **Connection lifecycle:** On disconnect, all active transactions and subscriptions are automatically cleaned up.

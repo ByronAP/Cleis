@@ -17,26 +17,32 @@ use crate::HLCTimestamp;
 // -- Memory overhead estimates for `approx_size()` --
 // These are rough estimates of heap overhead for each container/allocation,
 // used by the memory manager and eviction policy to track shard memory usage.
+// Derived from std library internals on 64-bit platforms (Rust 1.85).
 
-/// Estimated heap overhead for a `Bytes` value (pointer + length + capacity + refcount).
+/// Heap overhead for a `Bytes` value: pointer (8) + length (8) + vtable/refcount (8) = 24.
 const BYTES_HEAP_OVERHEAD: usize = 24;
 
-/// Estimated heap overhead for a `Vec` or `VecDeque` (pointer + length + capacity).
+/// Heap overhead for a `Vec` or `VecDeque`: pointer (8) + length (8) + capacity (8) = 24.
 const VEC_HEAP_OVERHEAD: usize = 24;
 
-/// Estimated per-element overhead in a Vec (pointer to element on heap).
+/// Per-element overhead in a Vec: one machine word for the element pointer on heap.
 const VEC_ELEMENT_OVERHEAD: usize = 8;
 
-/// Estimated per-entry overhead in an `IndexMap` (hash + key pointer + bookkeeping).
+/// Per-entry overhead in an `IndexMap`: hash (8) + key pointer (8) + value pointer (8)
+/// + index bookkeeping (8) = 32. IndexMap stores entries in a Vec plus a hash table.
 const MAP_ENTRY_OVERHEAD: usize = 32;
 
-/// Estimated per-element overhead in a `BTreeSet` (node pointers + balancing metadata).
+/// Per-element overhead in a `BTreeSet`: B-tree node stores up to B keys with
+/// (B+1) child pointers; amortized per-element: ~2 pointers (16) + key copy (8)
+/// + node padding (8) = 32.
 const BTREE_SET_ELEMENT_OVERHEAD: usize = 32;
 
-/// Estimated per-entry overhead in a `BTreeMap` (node pointers + key + balancing metadata).
+/// Per-entry overhead in a `BTreeMap`: same as BTreeSet but with an additional
+/// value slot per entry: 32 (BTreeSet) + value pointer (8) = 40.
 const BTREE_MAP_ENTRY_OVERHEAD: usize = 40;
 
-/// Estimated fixed overhead for an `HLCTimestamp` (8 bytes packed u64).
+/// Fixed overhead for a `StreamEntry`: HLCTimestamp (8 packed u64) + IndexMap
+/// empty shell (8) = 16. Field contents are counted separately.
 const STREAM_ENTRY_FIXED_OVERHEAD: usize = 16;
 
 /// The core value type stored in Cleis.

@@ -45,7 +45,7 @@ cargo fmt --all -- --check                 # format check
 - Shards never cross threads
 - MVCC reads must be zero-lock (use `ArcSwap`, not `Mutex`)
 - The `ShardMap` must use `ArcSwap` for atomic replacement
-- Both protocols (CleisBin and gRPC) must share one `CommandDispatcher`
+- CleisBin is the only data protocol; gRPC is used for admin monitoring and cluster-internal RPCs only
 
 ### Testing Requirements
 

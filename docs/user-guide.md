@@ -112,7 +112,7 @@ OK
 
 After 3600 seconds the key is automatically deleted.
 
-Cleis also supports **sliding TTL** (idle timeout) — the expiry resets on every read. This is configured programmatically via the `TtlPolicy` type.
+A default TTL for all keys can be configured via `default_ttl_seconds` in the `[engine]` config section. Keys with explicit TTL override the default.
 
 ---
 
@@ -198,6 +198,7 @@ SELECT * FROM users WHERE $.active = true ORDER BY $.created_at DESC LIMIT 10
 | `AND`, `OR`, `NOT` | `$.age > 18 AND $.verified = true` |
 | `IN` | `$.role IN ("admin", "moderator")` |
 | `BETWEEN` | `$.score BETWEEN 80 AND 100` |
+| `CONTAINS` | `$.bio CONTAINS "engineer"` |
 | `MATCHES` | `$.name MATCHES "^J.*"` (regex) |
 
 ### Field Paths
@@ -215,19 +216,21 @@ $.tags[0]           -- array index
 Read data as it existed at a past timestamp:
 
 ```sql
-SELECT * FROM users AS OF TIMESTAMP NOW() - 1h
-SELECT * FROM orders AS OF TIMESTAMP NOW() - 30m
+SELECT * FROM events AS OF TIMESTAMP 1700000000000
 ```
-
-Duration suffixes: `s` (seconds), `m` (minutes), `h` (hours), `d` (days).
 
 ### Direct Key Operations via CQL
 
 ```sql
-GET "users:alice"
-SET "users:alice" {"name": "Alice", "age": 30}
-DELETE "users:alice"
+GET 'users:alice'
+SET 'users:alice' 'Alice'
+SET 'users:alice' 42 TTL 3600
+SET 'users:alice' 'Alice' IF NOT EXISTS
+DELETE 'users:alice'
+DELETE FROM users WHERE $.active = FALSE
 ```
+
+> **Note:** CQL `SET` accepts literal values (strings, integers, floats, booleans, null) — not complex objects. Store structured data by serializing to a string or using the binary `SET` command directly.
 
 ---
 
@@ -244,7 +247,7 @@ CREATE INDEX idx_email ON users USING HASH ($.email)
 -- BTree index: range queries + sorted iteration (O(log N))
 CREATE INDEX idx_age ON users USING BTREE ($.age)
 
--- Full-text index: text search via MATCHES (requires --features fulltext)
+-- Full-text index: text search via CONTAINS/MATCHES
 CREATE INDEX idx_bio ON users USING FULLTEXT ($.bio)
 ```
 
@@ -254,7 +257,7 @@ CREATE INDEX idx_bio ON users USING FULLTEXT ($.bio)
 |---|---|---|
 | `HASH` | Equality lookups (`=`) | O(1) point lookup |
 | `BTREE` | Range queries (`>`, `<`, `BETWEEN`, `ORDER BY`) | O(log N) scan |
-| `FULLTEXT` | Text search (`MATCHES`) | Inverted index lookup |
+| `FULLTEXT` | Text search (`CONTAINS`, `MATCHES`) | Inverted index lookup |
 
 ### Drop an Index
 
@@ -264,24 +267,13 @@ DROP INDEX idx_email ON users
 
 ### Index Build
 
-When you create an index on a collection that already has data, Cleis builds the index in the background. During building, the index is updated on every write (dual-write). Queries only use the index after it reaches `Ready` state. Monitor progress via the admin gRPC `IndexBuildProgress` call.
+When you create an index on a collection that already has data, Cleis builds the index in the background. During building, the index is updated on every write (dual-write). Queries only use the index after it reaches `Ready` state.
 
 ---
 
 ## Live Subscriptions
 
-Subscribe to real-time change events on a collection:
-
-```sql
--- Watch all changes to users
-SUBSCRIBE TO users YIELD ALL
-
--- Watch only inserts of active users
-SUBSCRIBE TO users WHERE $.active = true YIELD INSERT
-
--- Watch deletes
-SUBSCRIBE TO orders YIELD DELETE
-```
+Subscribe to real-time change events on a collection. Subscriptions are handled at the wire protocol level via the `SUBSCRIBE` command (0x0031), not through CQL syntax.
 
 Events are streamed to the client as they happen:
 
@@ -291,15 +283,11 @@ Events are streamed to the client as they happen:
 { "event": "DELETE", "key": "users:bob" }
 ```
 
-### Unsubscribe
+Unsubscribe with the `UNSUBSCRIBE` command (0x0032).
 
-```sql
-UNSUBSCRIBE 42
-```
+Subscriptions are automatically cleaned up when the client disconnects.
 
-Subscriptions are also automatically cleaned up when the client disconnects.
-
-> **Note:** If the client reads events too slowly, events are dropped (never blocking the write path). The `live_query_events_dropped_total` Prometheus metric tracks this.
+> **Note:** If the client reads events too slowly, events are dropped (never blocking the write path).
 
 ---
 
@@ -311,7 +299,7 @@ Set a memory limit in the config:
 
 ```toml
 [memory]
-max_memory = "4GB"
+max_memory_bytes = 4294967296  # 4 GB
 ```
 
 When the limit is reached, behavior depends on the eviction policy.
@@ -320,24 +308,34 @@ When the limit is reached, behavior depends on the eviction policy.
 
 | Policy | Behavior |
 |---|---|
-| `noeviction` | Reject writes with `ServerBusy` when full |
+| `allkeys-lru` | Evict least-recently-used keys, sampled **(default)** |
+| `allkeys-lfu` | Evict least-frequently-used keys, sampled |
 | `volatile-ttl` | Evict keys with TTL set, nearest expiry first |
-| `allkeys-lru` | Evict least-recently-used keys (sampled) |
-| `allkeys-lfu` | Evict least-frequently-used keys (sampled) |
+| `noeviction` | Reject writes with `ServerBusy` when full |
+
+Configure in `[engine]`:
+
+```toml
+[engine]
+eviction_policy = "allkeys-lru"
+eviction_sample_size = 5
+```
 
 ---
 
-## Cluster Mode (Swarm)
+## Cluster Mode
 
-Cleis supports multi-master distributed operation via **Swarm Mode**.
+Cleis supports distributed operation via three cluster modes.
 
-### Enable Swarm
+### Enable Swarm (Multi-Master)
 
 ```toml
 [cluster]
 mode = "swarm"
 peer_nodes = ["10.0.0.2:6390", "10.0.0.3:6390"]
 default_sync = "async"
+swarm_name = "my-cluster"
+swarm_password = "secret"
 ```
 
 ### Consistency Tiers
@@ -348,55 +346,37 @@ default_sync = "async"
 | `strict` | Per-key distributed lock. Linearizable single-key. | Session stores |
 | `acid` | Full 2PC. ACID multi-key transactions. | Financial data |
 
-The default tier is set in config; individual operations can override it.
+The default tier is set in config; individual operations can override it using the `SYNC_ACK` frame flag.
 
----
+### Enable Raft (Consensus)
 
-## Admin gRPC API
-
-Cleis exposes an administrative gRPC API on port `6382` (default) for cluster management, monitoring, and operational tasks. Data operations (GET, SET, DELETE, queries, transactions) use the CleisBin protocol exclusively.
-
-The admin protobuf definitions are in `proto/admin.proto`:
-
-```protobuf
-service Admin {
-  rpc GetNodeInfo(NodeInfoRequest) returns (NodeInfoResponse);
-  rpc GetShardMap(ShardMapRequest) returns (ShardMapResponse);
-  rpc GetSlowLog(SlowLogRequest) returns (SlowLogResponse);
-  // ... cluster management RPCs
-}
+```toml
+[cluster]
+mode = "raft"
+peer_nodes = ["10.0.0.2:6390", "10.0.0.3:6390"]
+raft_election_timeout_ms = 250
+raft_heartbeat_ms = 50
 ```
-
-Use tools like `grpcurl` or Postman to interact with the admin API for operational tasks.
 
 ---
 
 ## Persistence
 
-### Default: WAL + Snapshots
+### Default: WAL + Snapshots + Sled Cold Storage
 
-Cleis persists data via a Write-Ahead Log with periodic snapshots:
+Cleis persists data via a three-tier model:
 
-- **WAL** — Every committed write is appended to the WAL before acknowledging the client.
-- **Snapshots** — Periodic snapshots capture the full state of each shard, allowing WAL compaction.
+- **WAL** — Every committed write is appended to the Write-Ahead Log before acknowledging the client. Uses CRC32 integrity checks.
+- **Snapshots** — Periodic snapshots (default every 5 minutes) capture the full state of each shard, allowing WAL compaction.
+- **Sled cold storage** — When keys are evicted from memory, they are written to sled (a pure-Rust embedded database) for later retrieval.
 - **Recovery** — On restart, Cleis loads the latest snapshot and replays WAL entries since that snapshot.
-
-### Fsync Policies
-
-| Policy | Durability | Performance |
-|---|---|---|
-| `every_write` | No data loss | ~10x slower |
-| `every_second` | Up to 1s loss on crash | Default, balanced |
-| `os_default` | OS-dependent | Fastest |
-
-### Alternative: RocksDB
-
-Enable with `--features rocksdb` and set `backend = "rocksdb"` in config:
 
 ```toml
 [storage]
-backend = "rocksdb"
-data_dir = "./data"
+tiered_storage = true
+data_dir = "/var/lib/cleis"
+wal_enabled = true
+snapshot_interval_secs = 300
 ```
 
 ---
@@ -411,21 +391,29 @@ Exposed on the admin port (default `6382`) at `/metrics`:
 curl http://localhost:6382/metrics
 ```
 
-Key metrics include:
-- `cleis_shard_ops_total` — per-shard operation counts
-- `cleis_txn_active_count` — active transactions
-- `cleis_connections_active` — connected clients
-- `cleis_memory_used_bytes` — memory usage
-- `cleis_cql_query_duration_seconds` — query latency histogram
+### Admin Dashboard
 
-### OpenTelemetry
+An embedded web dashboard is served on the admin port at `/`:
 
-Configure OTLP trace export:
-
-```toml
-[logging]
-otlp_endpoint = "http://localhost:4317"
+```bash
+open http://localhost:6382/
 ```
+
+### Admin HTTP API
+
+Additional endpoints on the admin port:
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/health` | GET | Health check (200 OK or 503 under pressure) |
+| `/metrics` | GET | Prometheus metrics |
+| `/stats` | GET | Full JSON stats for dashboard |
+| `/slowlog` | GET | Recent slow log entries |
+| `/slowlog/reset` | POST | Reset slow log |
+| `/indexes` | GET | List secondary indexes |
+| `/config` | GET | Runtime configuration (passwords redacted) |
+| `/snapshot` | POST | Trigger manual snapshot |
+| `/clients` | GET | Connected client sessions |
 
 ---
 

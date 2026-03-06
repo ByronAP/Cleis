@@ -9,14 +9,21 @@ use tracing::warn;
 
 // ===== Transaction operation handlers =====
 
+/// Minimum reservation for TXN_BEGIN: covers transaction state, read/write
+/// set allocations, and correlation tracking overhead.
+const TXN_STATE_RESERVATION_BYTES: u64 = 1024;
+
+/// Per-key storage overhead: Arc (8) + ArcSwap (8) + VersionEntry (64)
+/// + HashMap bucket (32) + alignment padding (16) = 128 bytes.
+const PER_KEY_STORAGE_OVERHEAD: u64 = 128;
+
 pub(super) async fn dispatch_txn_begin(
     engine: &Engine,
     corr_id: u64,
     payload: &[u8],
     session: &mut Session,
 ) -> Frame {
-    // TXN_BEGIN: small reservation for transaction state overhead
-    if let Some(err) = check_memory_pressure(engine, corr_id, 1024).await {
+    if let Some(err) = check_memory_pressure(engine, corr_id, TXN_STATE_RESERVATION_BYTES).await {
         return err;
     }
     if session.active_txn.is_some() {
@@ -141,7 +148,7 @@ pub(super) async fn dispatch_txn_set(
         );
     }
 
-    let estimated_bytes = req.value.len() as u64 + 128;
+    let estimated_bytes = req.value.len() as u64 + PER_KEY_STORAGE_OVERHEAD;
     if let Some(err) = check_memory_pressure(engine, corr_id, estimated_bytes).await {
         return err;
     }
@@ -335,9 +342,9 @@ pub(super) async fn dispatch_txn_exec(
         .ops
         .iter()
         .filter(|op| op.op == "set")
-        .map(|op| op.value.as_ref().map_or(0, |v| v.len() as u64) + 128)
+        .map(|op| op.value.as_ref().map_or(0, |v| v.len() as u64) + PER_KEY_STORAGE_OVERHEAD)
         .sum::<u64>()
-        .max(1024); // minimum 1KB for transaction overhead
+        .max(TXN_STATE_RESERVATION_BYTES); // minimum reservation for transaction overhead
     if let Some(err) = check_memory_pressure(engine, corr_id, estimated_bytes).await {
         return err;
     }

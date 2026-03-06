@@ -93,7 +93,7 @@ pub struct Shard {
 }
 
 impl Shard {
-    #[allow(clippy::type_complexity, clippy::too_many_arguments)]
+    #[allow(clippy::type_complexity, clippy::too_many_arguments)] // Shard constructor requires all subsystem references; a builder would add complexity for a single call site
     pub fn new_shared(
         id: ShardId,
         clock: Arc<AtomicU64>,
