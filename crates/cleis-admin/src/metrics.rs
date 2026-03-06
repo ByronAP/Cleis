@@ -184,53 +184,82 @@ impl OpsRateTracker {
     }
 }
 
+// ── Grouped metric sub-structs ──────────────────────────────────────────
+
+/// Command-level metrics: total count and per-command breakdown.
+pub struct CommandMetrics {
+    /// Total commands processed (all types combined).
+    pub total: AtomicU64,
+    /// Total query (CQL) executions.
+    pub queries_total: AtomicU64,
+    /// Per-command request counters (e.g., "SET" → count).
+    pub per_command: DashMap<String, AtomicU64>,
+    /// Per-command error counters (e.g., "SET:BadRequest" → count).
+    pub per_command_errors: DashMap<String, AtomicU64>,
+}
+
+/// Connection-level metrics.
+pub struct ConnectionMetrics {
+    /// Total connections accepted.
+    pub total: AtomicU64,
+    /// Currently active connections.
+    pub active: AtomicU64,
+    /// Total bytes received.
+    pub bytes_received: AtomicU64,
+    /// Total bytes sent.
+    pub bytes_sent: AtomicU64,
+}
+
+/// Transaction-level metrics.
+pub struct TransactionMetrics {
+    /// Total transaction begins.
+    pub begins: AtomicU64,
+    /// Total transaction commits.
+    pub commits: AtomicU64,
+    /// Total transaction aborts (including conflicts).
+    pub aborts: AtomicU64,
+    /// Total transaction conflicts.
+    pub conflicts: AtomicU64,
+}
+
+/// Disk tier (cold storage) metrics.
+pub struct DiskMetrics {
+    /// Disk tier read operations.
+    pub reads: AtomicU64,
+    /// Disk tier write operations.
+    pub writes: AtomicU64,
+    /// Disk tier eviction (cold data purged for space).
+    pub evictions: AtomicU64,
+}
+
+/// Live query subscription metrics.
+pub struct SubscriptionMetrics {
+    /// Active live query subscriptions.
+    pub active: AtomicU64,
+    /// Total subscription events pushed to clients.
+    pub events: AtomicU64,
+}
+
+// ── MetricsRegistry ─────────────────────────────────────────────────────
+
 /// Server-wide metrics counters.
 ///
 /// Thread-safe, lock-free. All counters use `Relaxed` ordering since
 /// exact precision is not required for metrics collection.
 pub struct MetricsRegistry {
-    /// Total commands processed (all types combined).
-    pub commands_total: AtomicU64,
-    /// Total connections accepted.
-    pub connections_total: AtomicU64,
-    /// Currently active connections.
-    pub connections_active: AtomicU64,
-    /// Total bytes received.
-    pub bytes_received: AtomicU64,
-    /// Total bytes sent.
-    pub bytes_sent: AtomicU64,
-    /// Total query (CQL) executions.
-    pub queries_total: AtomicU64,
-    /// Total transaction begins.
-    pub txn_begins: AtomicU64,
-    /// Total transaction commits.
-    pub txn_commits: AtomicU64,
-    /// Total transaction aborts (including conflicts).
-    pub txn_aborts: AtomicU64,
-    /// Total transaction conflicts.
-    pub txn_conflicts: AtomicU64,
-    /// Eviction count.
+    pub commands: CommandMetrics,
+    pub connections: ConnectionMetrics,
+    pub txn: TransactionMetrics,
+    pub disk: DiskMetrics,
+    pub subscriptions: SubscriptionMetrics,
+    /// Eviction count (memory evictions, not disk evictions).
     pub evictions: AtomicU64,
-    /// Requests exceeding the slow-log threshold.
-    pub slow_requests: AtomicU64,
-    /// Disk tier read operations.
-    pub disk_reads: AtomicU64,
-    /// Disk tier write operations.
-    pub disk_writes: AtomicU64,
-    /// Disk tier eviction (cold data purged for space).
-    pub disk_evictions: AtomicU64,
-    /// Active live query subscriptions.
-    pub active_subscriptions: AtomicU64,
-    /// Total subscription events pushed to clients.
-    pub subscription_events: AtomicU64,
-    /// Per-command request counters (e.g., "SET" → count).
-    per_command: DashMap<String, AtomicU64>,
-    /// Per-command error counters (e.g., "SET:BadRequest" → count).
-    per_command_errors: DashMap<String, AtomicU64>,
     /// Ring buffer of recent slow log entries.
     slow_log: Mutex<VecDeque<SlowLogEntry>>,
     /// Monotonic slow log entry ID generator.
     slow_log_next_id: AtomicU64,
+    /// Requests exceeding the slow-log threshold.
+    slow_requests: AtomicU64,
     /// Latency percentile histogram.
     latency: Mutex<LatencyHistogram>,
     /// Operations-per-second EWMA tracker.
@@ -248,27 +277,37 @@ impl Default for MetricsRegistry {
 impl MetricsRegistry {
     pub fn new() -> Self {
         MetricsRegistry {
-            commands_total: AtomicU64::new(0),
-            connections_total: AtomicU64::new(0),
-            connections_active: AtomicU64::new(0),
-            bytes_received: AtomicU64::new(0),
-            bytes_sent: AtomicU64::new(0),
-            queries_total: AtomicU64::new(0),
-            txn_begins: AtomicU64::new(0),
-            txn_commits: AtomicU64::new(0),
-            txn_aborts: AtomicU64::new(0),
-            txn_conflicts: AtomicU64::new(0),
+            commands: CommandMetrics {
+                total: AtomicU64::new(0),
+                queries_total: AtomicU64::new(0),
+                per_command: DashMap::new(),
+                per_command_errors: DashMap::new(),
+            },
+            connections: ConnectionMetrics {
+                total: AtomicU64::new(0),
+                active: AtomicU64::new(0),
+                bytes_received: AtomicU64::new(0),
+                bytes_sent: AtomicU64::new(0),
+            },
+            txn: TransactionMetrics {
+                begins: AtomicU64::new(0),
+                commits: AtomicU64::new(0),
+                aborts: AtomicU64::new(0),
+                conflicts: AtomicU64::new(0),
+            },
+            disk: DiskMetrics {
+                reads: AtomicU64::new(0),
+                writes: AtomicU64::new(0),
+                evictions: AtomicU64::new(0),
+            },
+            subscriptions: SubscriptionMetrics {
+                active: AtomicU64::new(0),
+                events: AtomicU64::new(0),
+            },
             evictions: AtomicU64::new(0),
-            slow_requests: AtomicU64::new(0),
-            disk_reads: AtomicU64::new(0),
-            disk_writes: AtomicU64::new(0),
-            disk_evictions: AtomicU64::new(0),
-            active_subscriptions: AtomicU64::new(0),
-            subscription_events: AtomicU64::new(0),
-            per_command: DashMap::new(),
-            per_command_errors: DashMap::new(),
             slow_log: Mutex::new(VecDeque::with_capacity(SLOW_LOG_CAPACITY)),
             slow_log_next_id: AtomicU64::new(1),
+            slow_requests: AtomicU64::new(0),
             latency: Mutex::new(LatencyHistogram::new()),
             ops_rate: OpsRateTracker::new(),
             start_time: Instant::now(),
@@ -277,8 +316,9 @@ impl MetricsRegistry {
 
     /// Increment the total command counter and the per-command counter.
     pub fn inc_command(&self, command: &str) {
-        self.commands_total.fetch_add(1, Ordering::Relaxed);
-        self.per_command
+        self.commands.total.fetch_add(1, Ordering::Relaxed);
+        self.commands
+            .per_command
             .entry(command.to_uppercase())
             .or_insert_with(|| AtomicU64::new(0))
             .fetch_add(1, Ordering::Relaxed);
@@ -286,26 +326,27 @@ impl MetricsRegistry {
 
     /// Legacy increment (total only, no per-command breakdown).
     pub fn inc_commands(&self) {
-        self.commands_total.fetch_add(1, Ordering::Relaxed);
+        self.commands.total.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn inc_connections(&self) {
-        self.connections_total.fetch_add(1, Ordering::Relaxed);
-        self.connections_active.fetch_add(1, Ordering::Relaxed);
+        self.connections.total.fetch_add(1, Ordering::Relaxed);
+        self.connections.active.fetch_add(1, Ordering::Relaxed);
     }
 
     pub fn dec_connections(&self) {
-        self.connections_active.fetch_sub(1, Ordering::Relaxed);
+        self.connections.active.fetch_sub(1, Ordering::Relaxed);
     }
 
     pub fn inc_queries(&self) {
-        self.queries_total.fetch_add(1, Ordering::Relaxed);
+        self.commands.queries_total.fetch_add(1, Ordering::Relaxed);
     }
 
     /// Record an error for a specific command.
     pub fn inc_error(&self, command: &str, error_code: &str) {
         let key = format!("{}:{}", command.to_uppercase(), error_code);
-        self.per_command_errors
+        self.commands
+            .per_command_errors
             .entry(key)
             .or_insert_with(|| AtomicU64::new(0))
             .fetch_add(1, Ordering::Relaxed);
@@ -325,7 +366,7 @@ impl MetricsRegistry {
 
     /// Update the EWMA ops-per-second rates and return the snapshot.
     pub fn ops_rate_snapshot(&self) -> OpsRateSnapshot {
-        let total = self.commands_total.load(Ordering::Relaxed);
+        let total = self.commands.total.load(Ordering::Relaxed);
         self.ops_rate.tick(total);
         self.ops_rate.snapshot()
     }
@@ -377,6 +418,7 @@ impl MetricsRegistry {
     /// Get per-command counters as a sorted vec of (command, count).
     pub fn per_command_snapshot(&self) -> Vec<(String, u64)> {
         let mut entries: Vec<(String, u64)> = self
+            .commands
             .per_command
             .iter()
             .map(|e| (e.key().clone(), e.value().load(Ordering::Relaxed)))
@@ -388,6 +430,7 @@ impl MetricsRegistry {
     /// Get per-command error counters as a sorted vec of (command:error, count).
     pub fn per_command_error_snapshot(&self) -> Vec<(String, u64)> {
         let mut entries: Vec<(String, u64)> = self
+            .commands
             .per_command_errors
             .iter()
             .map(|e| (e.key().clone(), e.value().load(Ordering::Relaxed)))
@@ -399,23 +442,23 @@ impl MetricsRegistry {
     /// Get a snapshot of all counters (for /metrics endpoint).
     pub fn snapshot(&self) -> MetricsSnapshot {
         MetricsSnapshot {
-            commands_total: self.commands_total.load(Ordering::Relaxed),
-            connections_total: self.connections_total.load(Ordering::Relaxed),
-            connections_active: self.connections_active.load(Ordering::Relaxed),
-            bytes_received: self.bytes_received.load(Ordering::Relaxed),
-            bytes_sent: self.bytes_sent.load(Ordering::Relaxed),
-            queries_total: self.queries_total.load(Ordering::Relaxed),
-            txn_begins: self.txn_begins.load(Ordering::Relaxed),
-            txn_commits: self.txn_commits.load(Ordering::Relaxed),
-            txn_aborts: self.txn_aborts.load(Ordering::Relaxed),
-            txn_conflicts: self.txn_conflicts.load(Ordering::Relaxed),
+            commands_total: self.commands.total.load(Ordering::Relaxed),
+            connections_total: self.connections.total.load(Ordering::Relaxed),
+            connections_active: self.connections.active.load(Ordering::Relaxed),
+            bytes_received: self.connections.bytes_received.load(Ordering::Relaxed),
+            bytes_sent: self.connections.bytes_sent.load(Ordering::Relaxed),
+            queries_total: self.commands.queries_total.load(Ordering::Relaxed),
+            txn_begins: self.txn.begins.load(Ordering::Relaxed),
+            txn_commits: self.txn.commits.load(Ordering::Relaxed),
+            txn_aborts: self.txn.aborts.load(Ordering::Relaxed),
+            txn_conflicts: self.txn.conflicts.load(Ordering::Relaxed),
             evictions: self.evictions.load(Ordering::Relaxed),
             slow_requests: self.slow_requests.load(Ordering::Relaxed),
-            disk_reads: self.disk_reads.load(Ordering::Relaxed),
-            disk_writes: self.disk_writes.load(Ordering::Relaxed),
-            disk_evictions: self.disk_evictions.load(Ordering::Relaxed),
-            active_subscriptions: self.active_subscriptions.load(Ordering::Relaxed),
-            subscription_events: self.subscription_events.load(Ordering::Relaxed),
+            disk_reads: self.disk.reads.load(Ordering::Relaxed),
+            disk_writes: self.disk.writes.load(Ordering::Relaxed),
+            disk_evictions: self.disk.evictions.load(Ordering::Relaxed),
+            active_subscriptions: self.subscriptions.active.load(Ordering::Relaxed),
+            subscription_events: self.subscriptions.events.load(Ordering::Relaxed),
             uptime_seconds: self.start_time.elapsed().as_secs(),
         }
     }
@@ -454,7 +497,7 @@ impl MetricsRegistry {
 
         out.push_str("# HELP cleis_requests_total Per-command request count.\n");
         out.push_str("# TYPE cleis_requests_total counter\n");
-        for entry in self.per_command.iter() {
+        for entry in self.commands.per_command.iter() {
             let cmd = entry.key();
             let count = entry.value().load(Ordering::Relaxed);
             out.push_str(&format!(
@@ -466,7 +509,7 @@ impl MetricsRegistry {
         // -- Errors --
         out.push_str("# HELP cleis_request_errors_total Per-command error count.\n");
         out.push_str("# TYPE cleis_request_errors_total counter\n");
-        for entry in self.per_command_errors.iter() {
+        for entry in self.commands.per_command_errors.iter() {
             let key = entry.key();
             let count = entry.value().load(Ordering::Relaxed);
             if let Some((cmd, err)) = key.split_once(':') {
@@ -673,8 +716,22 @@ mod tests {
         m.inc_command("GET");
 
         assert_eq!(m.snapshot().commands_total, 3);
-        assert_eq!(m.per_command.get("SET").unwrap().load(Ordering::Relaxed), 2);
-        assert_eq!(m.per_command.get("GET").unwrap().load(Ordering::Relaxed), 1);
+        assert_eq!(
+            m.commands
+                .per_command
+                .get("SET")
+                .unwrap()
+                .load(Ordering::Relaxed),
+            2
+        );
+        assert_eq!(
+            m.commands
+                .per_command
+                .get("GET")
+                .unwrap()
+                .load(Ordering::Relaxed),
+            1
+        );
     }
 
     #[test]
@@ -685,7 +742,8 @@ mod tests {
         m.inc_error("GET", "NotFound");
 
         assert_eq!(
-            m.per_command_errors
+            m.commands
+                .per_command_errors
                 .get("SET:BadRequest")
                 .unwrap()
                 .load(Ordering::Relaxed),
@@ -767,10 +825,10 @@ mod tests {
     #[test]
     fn test_disk_and_subscription_counters() {
         let m = MetricsRegistry::new();
-        m.disk_reads.fetch_add(5, Ordering::Relaxed);
-        m.disk_writes.fetch_add(3, Ordering::Relaxed);
-        m.active_subscriptions.fetch_add(2, Ordering::Relaxed);
-        m.subscription_events.fetch_add(100, Ordering::Relaxed);
+        m.disk.reads.fetch_add(5, Ordering::Relaxed);
+        m.disk.writes.fetch_add(3, Ordering::Relaxed);
+        m.subscriptions.active.fetch_add(2, Ordering::Relaxed);
+        m.subscriptions.events.fetch_add(100, Ordering::Relaxed);
 
         let snap = m.snapshot();
         assert_eq!(snap.disk_reads, 5);

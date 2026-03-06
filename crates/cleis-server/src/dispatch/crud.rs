@@ -127,7 +127,7 @@ pub(super) fn dispatch_get(
 ///
 /// The server's configured `sync_tier()` acts as the default when no flag is set.
 /// Clients can always escalate to synchronous by setting the flag.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)] // Replication needs key, value, timestamps, TTL, flags, and swarm ref; these are independent parameters from different call sites
 pub(super) async fn replicate_write(
     swarm: &Option<Arc<SwarmController>>,
     corr_id: u64,
