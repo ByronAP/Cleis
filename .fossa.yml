@@ -1,0 +1,33 @@
+# =============================================================================
+# FOSSA Configuration
+# =============================================================================
+# Configures license scanning for the Cleis project.
+# See: https://github.com/fossas/fossa-cli/blob/master/docs/references/files/fossa-yml.md
+# =============================================================================
+
+version: 3
+
+targets:
+  exclude:
+    # Client SDKs have their own dependency ecosystems that trigger false
+    # positives (grpcio GPL sub-components, .NET IETF notices, vendored
+    # node_modules). Exclude them from the main project scan.
+    - type: pip
+      path: clients/python/
+    - type: nuget
+      path: clients/dotnet/
+    - type: npm
+      path: clients/typescript/
+
+    # Test and benchmark harnesses are not distributed
+    - type: cargo
+      path: tests/
+    - type: cargo
+      path: fuzz/
+
+paths:
+  exclude:
+    # Vendored node_modules (should not be scanned even if present)
+    - clients/typescript/node_modules/
+    # Build artifacts
+    - target/
