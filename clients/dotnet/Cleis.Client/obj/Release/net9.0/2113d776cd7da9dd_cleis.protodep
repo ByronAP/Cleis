@@ -1,2 +1,0 @@
-obj\Release\net9.0/Cleis.cs \
-obj\Release\net9.0/CleisGrpc.cs: ../../../proto/cleis.proto

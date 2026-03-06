@@ -2,10 +2,22 @@
 # Cleis .gitignore
 # =============================================================================
 
-# Rust build artifacts
+# Build artifacts
 target/
 debug/
 **/*.rs.bk
+**/bin/
+**/obj/
+**/debug/
+**/release/
+**/__pycache__/
+**/target/
+**/build/
+**/gradle/
+**/.gradle/
+**/node_modules/
+**/TestResults/
+**/ProfileResults/
 
 # MSVC debug symbols
 *.pdb
