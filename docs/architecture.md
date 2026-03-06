@@ -2,7 +2,7 @@
 
 Cleis is a high-performance, in-memory key-value store built in Rust. It surpasses Redis in three dimensions: **multi-threaded engine** (thread-per-core, sharded keyspace), **true MVCC transactions** (snapshot isolation with version chains), and a **native query engine** (CQL — Cleis Query Language with secondary indexes, time-travel, and live subscriptions).
 
-No Redis wire compatibility. Protocol: custom binary (CleisBin, MessagePack framing) + gRPC. Persistence: WAL + snapshots (default), optional RocksDB backend.
+No Redis wire compatibility. Protocol: custom binary (CleisBin, MessagePack framing) + gRPC (admin/cluster only). Persistence: WAL + snapshots + sled cold storage.
 
 ---
 
@@ -16,15 +16,14 @@ cleis/
 ├── crates/
 │   ├── cleis-core/               # Layer 0: Value, Key, HLCTimestamp, TxnId, errors
 │   ├── cleis-codec/              # Layer 0: CleisBin frame encode/decode (MessagePack)
-│   ├── cleis-proto/              # Layer 0: build.rs compiles proto/ → tonic stubs
-│   ├── cleis-storage/            # Layer 1: StorageBackend trait, WAL, snapshots, RocksDB adapter
+│   ├── cleis-storage/            # Layer 1: StorageBackend trait, WAL, snapshots, sled disk-tier
 │   ├── cleis-mvcc/               # Layer 1: VersionChain, TransactionManager, GarbageCollector
 │   ├── cleis-engine/             # Layer 2: Shard, ShardMap (ArcSwap), IndexRegistry, TTL wheel
 │   ├── cleis-cql/                # Layer 2: logos lexer → winnow parser → planner → executor
 │   ├── cleis-raft/               # Layer 2: openraft FSM, log entry types, state machine
 │   ├── cleis-cluster/            # Layer 3: SWIM gossip, swarm controller, peer mesh, key locks
 │   ├── cleis-server/             # Layer 4: TCP/TLS/QUIC listener, dispatch, protocol DTOs, gRPC
-│   ├── cleis-admin/              # Layer 4: admin gRPC, Prometheus /metrics, OTEL exporter
+│   ├── cleis-admin/              # Layer 4: admin gRPC + HTTP, Prometheus /metrics, dashboard, proto stubs
 │   └── cleis-cli/                # Layer 5: REPL (rustyline), scripting, cluster mgmt
 ├── proto/
 │   ├── admin.proto               # admin gRPC RPCs (node info, shard map, slow log)
@@ -59,7 +58,7 @@ cleis-core  (no internal deps)
                             └── cleis-server
                                     ├── cleis-admin
                                     └── cleis-cli
-cleis-proto  (standalone; used by server, admin, cli)
+cleis-admin  (proto stubs from proto/ → tonic codegen via build.rs)
 ```
 
 Lower layers must never depend on higher layers. All shared dependency versions live in `[workspace.dependencies]` in the root `Cargo.toml`.
@@ -68,16 +67,15 @@ Lower layers must never depend on higher layers. All shared dependency versions 
 
 **cleis-core**: `bytes`, `serde`, `thiserror`, `ordered-float`, `indexmap`
 **cleis-codec**: `cleis-core`, `bytes`, `rmp-serde`, `tokio-util` (codec), `lz4_flex`
-**cleis-proto**: `tonic`, `prost` (via `tonic-build` in build.rs)
-**cleis-storage**: `cleis-core`, `bytes`, `bincode`, `crc32fast`, `memmap2`, `rocksdb` (optional)
+**cleis-admin**: `cleis-core`, `cleis-engine`, `axum`, `tonic`, `prost` (via `tonic-build`), `prometheus-client`, `rust-embed`, `tracing-opentelemetry`
+**cleis-storage**: `cleis-core`, `bytes`, `bincode`, `crc32fast`, `sled` (optional, behind `disk-tier` feature)
 **cleis-mvcc**: `cleis-core`, `cleis-storage`, `parking_lot`, `crossbeam-epoch`, `papaya`
 **cleis-engine**: `cleis-core`, `cleis-mvcc`, `cleis-storage`, `cleis-codec`, `tokio`, `arc-swap`, `ahash`, `dashmap`
 **cleis-cql**: `cleis-core`, `cleis-engine`, `logos`, `winnow`
-**cleis-raft**: `cleis-core`, `cleis-engine`, `openraft`, `cleis-proto`
-**cleis-cluster**: `cleis-core`, `cleis-engine`, `cleis-raft`, `cleis-proto`, `rand`
-**cleis-server**: `cleis-core`, `cleis-codec`, `cleis-engine`, `cleis-cql`, `cleis-cluster`, `cleis-proto`, `tokio`, `tonic`, `rustls`, `tokio-rustls`, `tracing`
-**cleis-admin**: `cleis-core`, `cleis-engine`, `cleis-proto`, `axum`, `prometheus-client`, `opentelemetry-otlp`, `tracing-opentelemetry`, `rust-embed`
-**cleis-cli**: `cleis-core`, `cleis-codec`, `cleis-proto`, `clap`, `rustyline`, `tonic`
+**cleis-raft**: `cleis-core`, `cleis-engine`, `openraft`
+**cleis-cluster**: `cleis-core`, `cleis-engine`, `cleis-raft`, `rand`
+**cleis-server**: `cleis-core`, `cleis-codec`, `cleis-engine`, `cleis-cql`, `cleis-cluster`, `cleis-admin`, `tokio`, `tonic`, `rustls`, `tokio-rustls`, `tracing`
+**cleis-cli**: `cleis-core`, `cleis-codec`, `clap`, `rustyline`
 
 ---
 
@@ -107,7 +105,7 @@ Lower layers must never depend on higher layers. All shared dependency versions 
 | `prometheus-client` | 0.22 | Prometheus metrics exposition |
 | `criterion` | 0.5 | Microbenchmarks |
 | `proptest` | 1.x | Property-based tests |
-| `rocksdb` | 0.22, optional | Pluggable persistent backend |
+| `sled` | 0.34, optional | Sled-backed cold storage for evicted keys (behind `disk-tier` feature) |
 | `bincode` | 2.x | Snapshot serialization |
 | `crc32fast` | 1.x | WAL entry checksums |
 | `memmap2` | 0.9 | Memory-mapped WAL files |
@@ -193,7 +191,7 @@ impl TxnId {
 
 ```rust
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
-pub struct ShardId(pub u16);  // 0..1023
+pub struct ShardId(pub u16);  // 0..shard_count-1 (default: 0..63)
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub struct NodeId(pub u64);   // unique per cluster node (from config or auto-generated)
@@ -686,7 +684,8 @@ impl GarbageCollector {
 ```rust
 // cleis-engine/src/shard.rs
 
-pub const DEFAULT_SHARD_COUNT: u16 = 1024;
+// Default shard count is 64 (configurable via [engine] shard_count).
+pub const DEFAULT_SHARD_COUNT: u16 = 64;
 
 /// One logical shard. Lives on exactly one tokio worker thread.
 /// Never Send — accessed only via ShardMessage channel from other threads.
@@ -1808,72 +1807,46 @@ pub enum EvictionPolicy {
 [server]
 bind_address = "0.0.0.0"
 port = 6380                        # CleisBin TCP port
-admin_port = 6382                  # Admin HTTP/gRPC port (Prometheus, dashboard)
+admin_port = 6382                  # Admin HTTP port (dashboard, Prometheus /metrics)
+grpc_port = 6381                   # gRPC port (admin + cluster RPCs). QUIC = grpc_port + 2
 max_connections = 10000
-max_inflight_per_conn = 256        # max pipelined requests per connection
-idle_timeout = "300s"              # close idle connections after this
+session_idle_timeout_secs = 300    # close idle connections after this many seconds
+worker_threads = 0                 # 0 = auto-detect (capped for containers)
 
 [engine]
-shard_count = 1024                 # must be power of 2, cannot change after first start
-worker_threads = 0                 # 0 = auto-detect (num_cpus)
-shard_channel_capacity = 8192     # bounded mpsc channel per shard
-shard_busy_timeout = "5s"          # time before returning ServerBusy to client
+shard_count = 64                   # default: 64
+shard_channel_capacity = 4096      # bounded mpsc channel per shard
+execution_mode = "auto"            # auto | inline | channeled
+max_key_size_bytes = 1024
+max_value_size_bytes = 1048576     # 1 MB
+default_ttl_seconds = 0            # 0 = no default TTL
+eviction_policy = "allkeys-lru"    # allkeys-lru | allkeys-lfu | volatile-ttl | noeviction
+eviction_sample_size = 5
 
 [memory]
-max_memory = "0"                   # 0 = unlimited. Examples: "4GB", "512MB"
-eviction_policy = "noeviction"     # noeviction | volatile-ttl | allkeys-lru | allkeys-lfu
-lru_sample_size = 5                # keys sampled per eviction cycle
+max_memory_bytes = 0               # 0 = unlimited
 
 [storage]
-backend = "wal"                    # inmemory | wal | rocksdb
-data_dir = "./data"
-fsync_policy = "every_second"      # every_write | every_second | os_default
-wal_max_file_size = "256MB"
-snapshot_interval = "300s"          # auto-snapshot every 5 minutes
-snapshot_min_wal_entries = 10000   # only snapshot if WAL has this many new entries
-
-[tls]
-enabled = false
-cert_file = ""
-key_file = ""
-ca_file = ""                       # for mTLS client verification
-
-[auth]
-enabled = false
-# Users defined inline or in a separate ACL file
-# [[auth.users]]
-# username = "admin"
-# password_hash = "$argon2id$..."
-# commands = ["*"]                 # all commands
-# key_patterns = ["*"]             # all keys
+tiered_storage = true              # sled-backed cold storage for evicted keys
+data_dir = "/data/cleis/cold"
+max_disk_bytes = 0                 # 0 = unlimited
+wal_enabled = true                 # Write-Ahead Log for crash recovery
+snapshot_interval_secs = 300       # auto-snapshot every 5 minutes
 
 [cluster]
-enabled = false
 node_id = 0                        # unique, or 0 for auto-generate
-advertise_address = ""             # address other nodes use to reach this node
-seeds = []                         # initial seed nodes: ["10.0.0.1:6380", "10.0.0.2:6380"]
-replication_factor = 3
-sync_replicas = 0                  # 0=async, 1=semi-sync, N=wait for N ACKs
-vnodes_per_node = 128
-
-[cluster.gossip]
-bind_port = 7380                   # UDP port for SWIM
-probe_interval = "200ms"
-ping_timeout = "100ms"
-suspicion_timeout = "2s"
-
-[cluster.raft]
-election_timeout_min = "150ms"
-election_timeout_max = "300ms"
-heartbeat_interval = "50ms"
+mode = "single"                    # single | swarm | raft
+default_sync = "async"             # async | strict | acid
+peer_nodes = []
+sync_port = 6390
+peer_transport = "auto"            # auto | tcp | quic
+swarm_name = "cleis-swarm"
+swarm_password = ""
+raft_election_timeout_ms = 250
+raft_heartbeat_ms = 50
 
 [logging]
 level = "info"                     # trace | debug | info | warn | error
-format = "json"                    # json | pretty
-otlp_endpoint = ""                 # e.g., "http://localhost:4317" for OTEL collector
-
-[metrics]
-prometheus_enabled = true          # exposed on admin_port at /metrics
 ```
 
 ---
@@ -2130,7 +2103,7 @@ cleis_evictions_total                                  counter
 **Milestone**: CQL queries with secondary indexes, live subscriptions, time-travel.
 
 ### Phase 4 — Clustering
-1. `cleis-proto`: compile `cluster.proto`, `admin.proto`
+1. `cleis-admin`: compile `cluster.proto`, `admin.proto` (via tonic-build)
 2. `cleis-raft`: `ClusterStateMachine`, `ClusterLogEntry`, openraft integration
 3. `cleis-cluster`: `SwimGossip`, consistent hash ring, `ShardMap` recomputation
 4. Multi-node key routing via `ShardMap`
@@ -2144,8 +2117,7 @@ cleis_evictions_total                                  counter
 1. `cleis-admin`: admin gRPC handlers, Prometheus `/metrics`, OTEL trace exporter
 2. Svelte dashboard (embedded via `rust-embed`)
 3. TLS everywhere (CleisBin, gRPC, admin HTTP) via `rustls`
-4. `RocksDbBackend` implementation behind `--features rocksdb`
-5. `cleis-proto`: compile admin protobuf definitions
+4. Sled-backed cold storage tier behind `disk-tier` feature
 6. Kubernetes operator + Helm chart
 7. SDK clients (Rust, Go, Python, TypeScript, C#, Java) using CleisBin
 8. Comprehensive integration test harness (Docker Compose multi-node)

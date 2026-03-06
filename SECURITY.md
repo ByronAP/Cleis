@@ -29,6 +29,6 @@ Cleis includes several security-relevant features:
 - Enable TLS for all client-facing and inter-node communication
 - Use strong passwords and restrict ACL rules to minimum required permissions
 - Bind admin port (6382) to localhost or internal network only
-- Use firewall rules to restrict gossip (6390) and Raft (6383) ports to cluster nodes
+- Use firewall rules to restrict cluster ports to internal nodes: gRPC/Raft (6381), QUIC (6383), and swarm sync (6390)
 - Run Cleis as a non-root user with minimal filesystem permissions
 - Monitor the `/metrics` endpoint for anomalous patterns
