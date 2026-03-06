@@ -29,5 +29,11 @@ paths:
   exclude:
     # Vendored node_modules (should not be scanned even if present)
     - clients/typescript/node_modules/
+    # Java Gradle build output (contains javadoc fonts that trigger false positives)
+    - clients/java/build/
     # Build artifacts
     - target/
+    # Docker build infrastructure
+    - docker/
+    # Test benchmark drivers
+    - tests/benchmarks/drivers/
