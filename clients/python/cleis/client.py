@@ -18,8 +18,6 @@ from cleis.frame import CommandCode, Frame, FrameFlags, ResponseCode
 class Transport(Enum):
     """Wire protocol transport selection."""
     CLEISBIN = "CleisBin"
-    GRPC = "gRPC"
-    QUIC = "QUIC"
 
 
 @dataclass
@@ -127,7 +125,7 @@ class Transaction:
 
 
 class CleisClient:
-    """Cleis client supporting CleisBin, gRPC, and QUIC transports.
+    """Cleis client using the CleisBin transport.
 
     Usage::
 

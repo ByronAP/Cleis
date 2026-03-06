@@ -1,9 +1,6 @@
 // Package cleis provides a Go client for the Cleis distributed key-value store.
 //
-// It supports three transports:
-//   - CleisBin/TCP: Native binary protocol for sub-millisecond latency (default)
-//   - gRPC/HTTP2: Universal compatibility, load-balancer friendly
-//   - gRPC/QUIC: gRPC over HTTP/3 for WAN and mobile
+// It uses the CleisBin/TCP native binary protocol for sub-millisecond latency.
 //
 // Quick start:
 //
@@ -23,10 +20,6 @@ type Transport int
 const (
 	// TransportCleisBin uses the native binary protocol over TCP (default).
 	TransportCleisBin Transport = iota
-	// TransportGRPC uses gRPC over HTTP/2.
-	TransportGRPC
-	// TransportQUIC uses gRPC over HTTP/3 (QUIC).
-	TransportQUIC
 )
 
 // Options configures the Cleis client connection.

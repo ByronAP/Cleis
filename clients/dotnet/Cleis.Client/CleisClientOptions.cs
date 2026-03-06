@@ -10,6 +10,6 @@ public record CleisClientOptions
 {
     public required Uri Endpoint { get; init; }
     public bool UseTls { get; init; } = true;
-    public string Transport { get; init; } = "QUIC"; // Primary transport is QUIC, fallback to gRPC
+    public string Transport { get; init; } = "CleisBin";
     public TimeSpan Timeout { get; init; } = TimeSpan.FromSeconds(30);
 }

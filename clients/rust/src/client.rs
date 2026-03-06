@@ -307,25 +307,15 @@ impl CleisClient {
     /// Internal: connect to the server.
     pub(crate) async fn connect(
         endpoint: String,
-        transport: Transport,
+        _transport: Transport,
         tls: bool,
         _timeout: Duration,
     ) -> Result<Self> {
-        match transport {
-            Transport::CleisBin => {
-                let conn = CleisBinConn::connect(&endpoint, tls).await?;
-                Ok(Self {
-                    conn: Arc::new(conn),
-                    _transport: transport,
-                })
-            }
-            Transport::Grpc | Transport::Quic => {
-                // TODO: Implement gRPC transport using cleis-proto stubs
-                Err(CleisError::Connection(
-                    "gRPC transport not yet implemented in Rust client — use CleisBin".into(),
-                ))
-            }
-        }
+        let conn = CleisBinConn::connect(&endpoint, tls).await?;
+        Ok(Self {
+            conn: Arc::new(conn),
+            _transport,
+        })
     }
 
     // ── KV Operations ────────────────────────────────────────────────

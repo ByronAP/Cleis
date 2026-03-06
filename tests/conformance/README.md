@@ -27,7 +27,7 @@ Each test is a TOML table with:
 [[test]]
 name = "set_and_get"
 description = "SET stores a value that GET retrieves"
-transport = "all"                  # "all", "cleisbin", "grpc"
+transport = "cleisbin"
 
 [[test.steps]]
 action = "SET"
@@ -46,8 +46,9 @@ expect_value = "world"
 
 Each client SDK provides a conformance runner that:
 1. Starts a Cleis server (via Docker or binary)
-2. Connects via each transport (CleisBin/TCP, gRPC/HTTP2, gRPC/QUIC)
+2. Connects via the CleisBin/TCP transport
 3. Executes every test spec file
-4. Reports pass/fail per test per transport
+4. Reports pass/fail per test
 
-All 3 transports × all tests must pass for a client to be considered complete.
+All tests must pass for a client to be considered complete.
+

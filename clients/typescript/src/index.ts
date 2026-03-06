@@ -8,5 +8,4 @@
 export { CleisClient, type CleisClientOptions, Transport } from './client';
 export { Frame, CommandCode, ResponseCode, FrameFlags } from './frame';
 export { CleisError, ServerError, ProtocolError } from './errors';
-export { GrpcTransport, type GrpcTransportOptions } from './grpc_transport';
 export type { GetResponse, QueryResponse, QueryRow } from './client';

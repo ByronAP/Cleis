@@ -12,8 +12,6 @@ import { ServerError } from './errors';
 
 export enum Transport {
     CleisBin = 'CleisBin',
-    Grpc = 'gRPC',
-    Quic = 'QUIC',
 }
 
 export interface CleisClientOptions {

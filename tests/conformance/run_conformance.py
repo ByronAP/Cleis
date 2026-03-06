@@ -9,8 +9,7 @@ Usage:
     python run_conformance.py --host 127.0.0.1 --port 6380 --client python
     python run_conformance.py --host 127.0.0.1 --port 6380 --client all
 
-Clients are driven through their native CleisBin transport by default,
-with optional --transport flag to test gRPC/QUIC.
+Clients are driven through their native CleisBin transport.
 """
 
 import argparse
@@ -184,7 +183,7 @@ def main():
     parser.add_argument("--host", default="127.0.0.1", help="Cleis server host")
     parser.add_argument("--port", type=int, default=6380, help="Cleis server port")
     parser.add_argument("--client", default="all", help="Client to test (python|typescript|rust|go|java|dotnet|all)")
-    parser.add_argument("--transport", default="cleisbin", help="Transport to test (cleisbin|grpc|all)")
+    parser.add_argument("--transport", default="cleisbin", help="Transport to test (cleisbin)")
     args = parser.parse_args()
 
     specs = load_specs()
@@ -194,7 +193,7 @@ def main():
     print()
 
     clients = list(HARNESS_COMMANDS.keys()) if args.client == "all" else [args.client]
-    transports = ["cleisbin", "grpc"] if args.transport == "all" else [args.transport]
+    transports = ["cleisbin"]
 
     all_results = []
     for client in clients:

@@ -166,7 +166,7 @@ def main():
     benchmarks = config.get("benchmarks", ["set", "get", "mixed", "txn_commit"])
 
     transport_name = config.get("transport", "cleisbin")
-    transport = Transport.CLEISBIN if transport_name == "cleisbin" else Transport.GRPC
+    transport = Transport.CLEISBIN
 
     client = CleisClient(host=host, port=port, transport=transport)
     client.connect()
