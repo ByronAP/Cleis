@@ -63,7 +63,7 @@ pub trait SecondaryIndex: Send + Sync {
     fn estimated_cardinality(&self) -> u64;
 }
 
-/// HASH index: DashMap<u64, Vec<Key>>
+/// HASH index: `DashMap<u64, Vec<Key>>`
 ///
 /// O(1) equality lookup, cannot do range scans.
 pub struct HashIndex {
@@ -146,7 +146,7 @@ impl SecondaryIndex for HashIndex {
     }
 }
 
-/// BTREE index: RwLock<BTreeMap<OrdValue, BTreeSet<Key>>>
+/// BTREE index: `RwLock<BTreeMap<OrdValue, BTreeSet<Key>>>`
 ///
 /// O(log N) range scan, sorted iteration.
 pub struct BTreeIndex {

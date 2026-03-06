@@ -133,7 +133,7 @@ mod tests {
 
     #[test]
     fn test_default_generates_self_signed() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let config = TlsConfig::default();
         // Should always return a usable config (self-signed)
         let server_config = config
@@ -144,7 +144,7 @@ mod tests {
 
     #[test]
     fn test_explicit_cert_must_exist() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let config = TlsConfig {
             cert_file: "/nonexistent/cert.pem".to_string(),
             key_file: "/nonexistent/key.pem".to_string(),

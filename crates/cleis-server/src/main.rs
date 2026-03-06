@@ -26,7 +26,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .init();
 
     // Initialize rustls process-wide default crypto provider (required by rustls 0.22/0.23+)
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 
     let config = cleis_server::ServerConfig::load(cli.config.as_deref());
 

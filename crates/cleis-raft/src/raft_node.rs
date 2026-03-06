@@ -377,7 +377,7 @@ impl RaftNode {
     ///
     /// Called after receiving AppendEntries responses from followers.
     /// Advances commit_index to the highest N such that a majority
-    /// of match_index[i] >= N and log[N].term == currentTerm.
+    /// of `match_index[i] >= N` and `log[N].term == currentTerm`.
     pub fn try_advance_commit(&mut self) {
         if self.role != RaftRole::Leader {
             return;
@@ -485,7 +485,7 @@ pub struct SnapshotPayload {
 mod tests {
     use super::*;
 
-    fn make_entry(term: u64) -> ClusterLogEntry {
+    fn make_entry(_term: u64) -> ClusterLogEntry {
         ClusterLogEntry::ConfigUpdate {
             key: "test".to_string(),
             value: "1".to_string(),

@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     fn test_bad_magic() {
-        let mut data = vec![0u8; 20];
+        let mut data = [0u8; 20];
         data[0] = 0x00;
         data[1] = 0x00;
         data[2] = 0x01;

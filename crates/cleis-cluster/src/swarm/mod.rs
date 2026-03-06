@@ -16,7 +16,7 @@ mod inbound;
 mod strict_tier;
 
 /// Callback to apply a replicated write to the local engine.
-/// Parameters: (key: String, value: Option<Vec<u8>>, commit_ts: u64, ttl_seconds: Option<u64>, is_delete: bool)
+/// Parameters: (key: `String`, value: `Option<Vec<u8>>`, commit_ts: `u64`, ttl_seconds: `Option<u64>`, is_delete: `bool`)
 pub type ApplyWriteFn = Arc<dyn Fn(String, Option<Vec<u8>>, u64, Option<u64>, bool) + Send + Sync>;
 
 /// Callback to validate a read set against local MVCC state.
