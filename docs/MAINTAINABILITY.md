@@ -1,6 +1,6 @@
 # Cleis Maintainability Guide
 
-This guide identifies concrete maintainability issues in the codebase and prescribes fixes. It is based on a full audit of all 90 `.rs` files across 13 crates.
+This guide defines the maintainability standards for the Cleis codebase. All contributions must follow these rules.
 
 ---
 
@@ -12,26 +12,6 @@ Rust files naturally run longer than in most languages — `impl` blocks, patter
 
 - **800 lines** — review trigger: ask "can this be split cleanly?"
 - **1200 lines** — hard limit: must be split, no exceptions
-
-### Current Violations
-
-| File | Lines | Action |
-|------|-------|--------|
-| `cleis-server/src/lib.rs` | ~~1224~~ 1073 | **Fixed.** Extracted `connection.rs` (206 lines) and `shutdown.rs` (47 lines), refactored `run()` into helper functions |
-
-### Files Approaching the Review Threshold
-
-These are not violations, but worth monitoring as they grow:
-
-| File | Lines | Notes |
-|------|-------|-------|
-| `cleis-admin/src/metrics.rs` | 781 | Consider splitting if it grows past 800 |
-| `cleis-engine/src/memory.rs` | 714 | Acceptable; memory detection + eviction are cohesive |
-| `cleis-raft/src/raft_node.rs` | 712 | Acceptable; Raft state machine is inherently complex |
-| `cleis-mvcc/src/txn_manager.rs` | 671 | Acceptable; transaction lifecycle is cohesive |
-| `cleis-cql/src/parser.rs` | 638 | Normal for a recursive-descent parser |
-| `cleis-engine/src/engine.rs` | 620 | Acceptable; orchestrator with background tasks |
-| `cleis-server/src/dispatch/txn.rs` | 616 | Acceptable; split only if it grows past 800 |
 
 ### How to Split a Large File
 
@@ -47,28 +27,10 @@ These are not violations, but worth monitoring as they grow:
 
 **Rule: Structs should have at most 8 fields. Larger structs must group related fields into sub-structs.**
 
-### Current Violation
-
-**`MetricsRegistry`** in `cleis-admin/src/metrics.rs` has **18+ fields** (all atomic counters).
-
-**Fix:** Group related counters into domain-specific sub-structs:
+When a struct accumulates many related fields, group them into domain-specific sub-structs:
 
 ```rust
-// BEFORE (18 flat fields)
-pub struct MetricsRegistry {
-    pub commands_total: AtomicU64,
-    pub connections_total: AtomicU64,
-    pub connections_active: AtomicU64,
-    pub bytes_received: AtomicU64,
-    pub bytes_sent: AtomicU64,
-    pub txn_begins: AtomicU64,
-    pub txn_commits: AtomicU64,
-    pub txn_aborts: AtomicU64,
-    pub txn_conflicts: AtomicU64,
-    // ... 9 more fields
-}
-
-// AFTER (grouped by domain)
+// Instead of 18 flat fields, group by domain:
 pub struct ConnectionMetrics {
     pub total: AtomicU64,
     pub active: AtomicU64,
@@ -81,12 +43,6 @@ pub struct TransactionMetrics {
     pub commits: AtomicU64,
     pub aborts: AtomicU64,
     pub conflicts: AtomicU64,
-}
-
-pub struct DiskMetrics {
-    pub reads: AtomicU64,
-    pub writes: AtomicU64,
-    pub evictions: AtomicU64,
 }
 
 pub struct MetricsRegistry {
@@ -109,11 +65,7 @@ pub struct MetricsRegistry {
 
 **Rule: Every numeric literal must either be self-evident (0, 1, `true`/`false`) or be a named constant with a comment explaining _why_ that value was chosen.**
 
-### Current Issues
-
-#### Issue 3.1 -- Unnamed overhead estimate
-
-**File:** `cleis-server/src/dispatch/txn.rs`, line 144
+### Examples
 
 ```rust
 // BAD: What does 128 represent?
@@ -124,21 +76,6 @@ let estimated_bytes = req.value.len() as u64 + 128;
 /// + HashMap bucket (32) + alignment padding (16) = 128 bytes.
 const PER_KEY_STORAGE_OVERHEAD: u64 = 128;
 let estimated_bytes = req.value.len() as u64 + PER_KEY_STORAGE_OVERHEAD;
-```
-
-#### Issue 3.2 -- Memory pressure reservation
-
-**File:** `cleis-server/src/dispatch/txn.rs`, line 19
-
-```rust
-// CURRENT: Comment exists but constant is inline
-if let Some(err) = check_memory_pressure(engine, corr_id, 1024).await {
-
-// BETTER: Extract to named constant
-/// Minimum reservation for TXN_BEGIN: covers transaction state, read/write
-/// set allocations, and correlation tracking overhead.
-const TXN_STATE_RESERVATION_BYTES: u64 = 1024;
-if let Some(err) = check_memory_pressure(engine, corr_id, TXN_STATE_RESERVATION_BYTES).await {
 ```
 
 ### How to Fix Magic Numbers
@@ -178,14 +115,11 @@ async fn dispatch_set(ctx: &DispatchContext, req: SetRequest) -> Response {
 
 #### Pattern: Extract sub-steps in orchestration functions
 
-For `cleis-server/src/lib.rs::run()` (~300 lines):
-
 ```rust
 // BEFORE: One massive run() function
 pub async fn run(config: Config) -> Result<()> {
     // 50 lines: engine setup
     // 50 lines: TCP listener
-    // 50 lines: gRPC setup
     // 50 lines: QUIC setup
     // 50 lines: admin HTTP
     // 50 lines: signal handling and shutdown
@@ -195,10 +129,9 @@ pub async fn run(config: Config) -> Result<()> {
 pub async fn run(config: Config) -> Result<()> {
     let engine = init_engine(&config).await?;
     let tcp_handle = spawn_tcp_listener(&config, &engine).await?;
-    let grpc_handle = spawn_grpc_server(&config, &engine).await?;
     let quic_handle = spawn_quic_listener(&config, &engine).await?;
     let admin_handle = spawn_admin_server(&config, &engine).await?;
-    await_shutdown(vec![tcp_handle, grpc_handle, quic_handle, admin_handle]).await
+    await_shutdown(vec![tcp_handle, quic_handle, admin_handle]).await
 }
 ```
 
@@ -245,8 +178,6 @@ When referencing external specifications, always include enough context:
 
 ## 6. Naming Conventions
 
-The codebase is already strong here. Maintain these standards:
-
 | Pattern | Example | Anti-Pattern |
 |---------|---------|-------------|
 | Full words for variables | `commit_ts`, `shard_map` | `ct`, `sm` |
@@ -287,53 +218,7 @@ impl TransactionManager {
 
 ---
 
-## 8. Refactoring Priorities
-
-Ordered by impact and effort:
-
-### Phase 1 -- Quick Wins (1-2 days)
-
-- [x] Name the 2 magic numbers in `dispatch/txn.rs` (lines 19, 144)
-- [x] Add derivation comments to all `const` values in `cleis-core/src/value.rs` (memory overhead estimates)
-- [x] Add cross-reference comments in Raft code linking to paper sections with context
-
-### Phase 2 -- Moderate Refactors (3-5 days)
-
-- [x] Split `cleis-server/src/lib.rs` (1224→1073 lines) into `connection.rs`, `shutdown.rs`, and helper functions
-- [x] Restructure `MetricsRegistry` into grouped sub-structs (CommandMetrics, ConnectionMetrics, TransactionMetrics, DiskMetrics, SubscriptionMetrics)
-
-### Phase 3 -- Larger Refactors (as needed)
-
-- [ ] Monitor files approaching 800 lines; split only when they cross the review threshold
-- [ ] Review all functions >50 lines and extract helpers where it improves readability
-
----
-
-## 9. CI Enforcement
-
-Add these checks to CI to prevent regressions:
-
-```yaml
-# In .github/workflows/ci.yml
-- name: Check file sizes
-  run: |
-    # Flag any .rs file over 800 lines (review threshold)
-    find crates/ -name '*.rs' -exec awk 'END { if (NR > 800) print NR, FILENAME }' {} \; | sort -rn | head -20
-    # Fail if any file exceeds 1200 lines (hard limit)
-    OVERSIZED=$(find crates/ -name '*.rs' -exec awk 'END { if (NR > 1200) print FILENAME }' {} \;)
-    if [ -n "$OVERSIZED" ]; then
-      echo "Files exceeding 1200 lines:" && echo "$OVERSIZED" && exit 1
-    fi
-
-- name: Check for magic numbers
-  run: |
-    # Advisory: flag bare numeric literals > 99 outside of const/test contexts
-    rg '\b[0-9]{3,}\b' --type rust -g '!**/tests/**' -g '!**/benches/**' --count | sort -t: -k2 -rn | head -20
-```
-
----
-
-## 10. Review Checklist
+## 8. Review Checklist
 
 Before merging any PR, verify:
 
