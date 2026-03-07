@@ -50,7 +50,7 @@ jobs:
   # -------------------------------------------------------------------
   fmt:
     name: Formatting
-    runs-on: linux
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
@@ -63,7 +63,7 @@ jobs:
   # -------------------------------------------------------------------
   maintainability:
     name: Maintainability
-    runs-on: linux
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Check file sizes
@@ -84,7 +84,7 @@ jobs:
   # -------------------------------------------------------------------
   clippy:
     name: Clippy
-    runs-on: linux
+    runs-on: ubuntu-latest
     needs: fmt
     steps:
       - uses: actions/checkout@v4
@@ -109,7 +109,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [linux, macos-latest, windows]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -131,7 +131,7 @@ jobs:
   # -------------------------------------------------------------------
   audit:
     name: Security Audit
-    runs-on: linux
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: rustsec/audit-check@v2
@@ -143,7 +143,7 @@ jobs:
   # -------------------------------------------------------------------
   docs:
     name: Documentation
-    runs-on: linux
+    runs-on: ubuntu-latest
     needs: fmt
     steps:
       - uses: actions/checkout@v4
