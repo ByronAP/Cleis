@@ -31,7 +31,7 @@ jobs:
   # -------------------------------------------------------------------
   version:
     name: Compute Version
-    runs-on: ubuntu-latest
+    runs-on: linux
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -90,10 +90,10 @@ jobs:
       matrix:
         include:
           - target: x86_64-unknown-linux-gnu
-            os: ubuntu-latest
+            os: linux
             archive: tar.gz
           - target: aarch64-unknown-linux-gnu
-            os: ubuntu-latest
+            os: linux
             archive: tar.gz
             cross: true
           - target: x86_64-apple-darwin
@@ -103,7 +103,7 @@ jobs:
             os: macos-latest
             archive: tar.gz
           - target: x86_64-pc-windows-msvc
-            os: windows-latest
+            os: windows
             archive: zip
 
     steps:
@@ -167,7 +167,7 @@ jobs:
   # -------------------------------------------------------------------
   release:
     name: Publish Release
-    runs-on: ubuntu-latest
+    runs-on: linux
     needs: [version, build]
     steps:
       - uses: actions/checkout@v4
