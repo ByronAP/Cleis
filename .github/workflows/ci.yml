@@ -50,7 +50,7 @@ jobs:
   # -------------------------------------------------------------------
   fmt:
     name: Formatting
-    runs-on: linux
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@nightly
@@ -63,7 +63,7 @@ jobs:
   # -------------------------------------------------------------------
   maintainability:
     name: Maintainability
-    runs-on: linux
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Check file sizes
